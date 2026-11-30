@@ -1,0 +1,35 @@
+/* ثبات — يعمل دون اتصال */
+const VERSION = 'thabat-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'features.js', 'push.js', 'data.js', 'praytimes.js', 'manifest.webmanifest',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('thabat-') && k !== VERSION && k !== 'thabat-fonts').map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (url.pathname.includes('/api/')) return;
+  if (e.request.method !== 'GET') return;
+  if (url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
+    e.respondWith(caches.open('thabat-fonts').then(async c => {
+      const hit = await c.match(e.request);
+      const net = fetch(e.request).then(r => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; }).catch(() => hit);
+      return hit || net;
+    }));
+    return;
+  }
+  if (url.origin !== location.origin) return;
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => {
+    const net = fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); } return r; }).catch(() => hit || caches.match('index.html'));
+    return hit || net;
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./')));
+});
+self.addEventListener('push', event=>{
+  const names={fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
+  const data=event.data?.json() || {};
+  event.waitUntil(self.registration.showNotification('ثبات · حان وقت صلاة '+(names[data.prayer] || ''),{icon:'icons/icon-192.png',tag:'prayer-'+data.at,lang:'ar',dir:'rtl'}));
+});
