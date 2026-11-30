@@ -94,16 +94,31 @@ const fmtLeft = h => { const m = Math.max(0, Math.round(h * 60)); const hh = Mat
 
 /* ————— المقاييس والإحصاء ————— */
 function adhkarCats() { return ADHKAR.filter(c => c.daily); }
-function catFraction(d, c, inst) {
-  const items = c.items.filter(i => i.count > 0);
-  const a = (d && d.a[inst]) || {};
-  const done = items.filter(i => (a[i.id] || 0) >= i.count).length;
-  return items.length ? done / items.length : 0;
+function dhikrCount(d, c, instances) {
+  const items = c.items.filter(item => item.count > 0);
+  let done = 0;
+  for (const instance of instances) {
+    const counts = d?.a?.[instance] || {};
+    done += items.filter(item => (counts[item.id] || 0) >= item.count).length;
+  }
+  return {done, total: items.length * instances.length};
+}
+function categoryCount(d,c) {
+  return dhikrCount(d,c,c.perPrayer ? PRAYER_IDS.map(id => c.id + ':' + id) : [c.id]);
+}
+function countLabel(count) { return num(count.done) + ' من ' + num(count.total); }
+function catFraction(d,c,instance) {
+  const count=dhikrCount(d,c,[instance]);
+  return count.total ? count.done/count.total : 0;
+}
+function historyAdhkar(current, previous) {
+  if (!S.settings.sections.adhkar) return '';
+  return `<div class="stat"><div class="v">${countLabel(current)}</div><div class="k">الأذكار اليومية</div><small>الفترة السابقة: ${countLabel(previous)}</small></div>`;
 }
 function dayMetrics(k) {
   const d = S.days[k], sec = S.settings.sections;
   const ex = !male() && !!(d && d.ex);
-  const m = { req: ex ? 0 : 5, logged: 0, ontime: 0, jamaah: 0, missed: 0, sunDone: 0, sunTotal: 0, adSum: 0, adN: 0, ex, fasted: !!(d && d.f), quran: (d && d.q) || 0 };
+  const m = { req: ex ? 0 : 5, logged: 0, ontime: 0, jamaah: 0, missed: 0, sunDone: 0, sunTotal: 0, done: 0, total: 0, adSum: 0, adN: 0, ex, fasted: !!(d && d.f), quran: (d && d.q) || 0 };
   if (!ex) {
     const st = statuses();
     for (const id of PRAYER_IDS) {
@@ -116,15 +131,16 @@ function dayMetrics(k) {
   if (sec.adhkar) for (const c of adhkarCats()) {
     if (c.perPrayer) { if (ex) continue; let f = 0; for (const p of PRAYER_IDS) f += catFraction(d, c, c.id + ':' + p); m.adSum += f / 5; }
     else m.adSum += catFraction(d, c, c.id);
+    const count = categoryCount(d,c); m.done += count.done; m.total += count.total;
     m.adN++;
   }
   return m;
 }
 function aggregate(keys) {
-  const a = { days: 0, req: 0, logged: 0, ontime: 0, jamaah: 0, missed: 0, sunDone: 0, sunTotal: 0, adSum: 0, adN: 0, exDays: 0, fasted: 0, quran: 0 };
+  const a = { days: 0, req: 0, logged: 0, ontime: 0, jamaah: 0, missed: 0, sunDone: 0, sunTotal: 0, done: 0, total: 0, adSum: 0, adN: 0, exDays: 0, fasted: 0, quran: 0 };
   for (const k of keys) {
     const m = dayMetrics(k); a.days++;
-    for (const f of ['req', 'logged', 'ontime', 'jamaah', 'missed', 'sunDone', 'sunTotal', 'adSum', 'adN', 'quran']) a[f] += m[f];
+    for (const f of ['req', 'logged', 'ontime', 'jamaah', 'missed', 'sunDone', 'sunTotal', 'adSum', 'adN', 'done', 'total', 'quran']) a[f] += m[f];
     if (m.ex) a.exDays++; if (m.fasted) a.fasted++;
   }
   const pct = (x, y) => y ? Math.round(100 * x / y) : null;
@@ -176,6 +192,9 @@ const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (
 function applyTheme() {
   document.documentElement.dataset.accent=palette();
   document.querySelector('meta[name="theme-color"]').content=({blue:'#173857',rose:'#613447',green:'#0e3b2c'})[palette()];
+  const manifest = document.querySelector('link[rel="manifest"]');
+  const manifestPath = palette()==='green' ? 'manifest.webmanifest' : 'manifest-'+palette()+'.webmanifest';
+  if(manifest.getAttribute('href')!==manifestPath) manifest.setAttribute('href',manifestPath);
   const t = S.settings.theme, dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.style.setProperty('--fs', S.settings.fontScale || 1);
@@ -209,10 +228,10 @@ function renderOnboarding() {
     <h2>رفيقك في المداومة على العبادات اليومية</h2><p>الصلوات والسنن والأذكار، بالفضائل الثابتة في السنة الصحيحة فقط.</p>
     <p class="hadith">«${CONSISTENCY.text}»</p><span class="src">${CONSISTENCY.src}</span><div class="grow"></div>
     <button class="btn gold block" data-act="onb-next">ابدأ</button><p class="small" style="margin-top:12px">سجل عباداتك يبقى على جهازك فقط. لا حساب، ولا إعلانات.</p>`;
-  if (st === 1) body = `${dots}<h2>اختر الجنس</h2><p>لتُعرض لك أحكام المتابعة المناسبة؛ فصلاة الجماعة في المسجد تُتابَع للرجال، وللنساء خيار أيام العذر الشرعي.</p>
-    <button class="choice ${s.gender === 'male' ? 'on' : ''}" data-act="onb-gender" data-v="male">ذكر<small>متابعة صلاة الجماعة والجمعة</small></button>
-    <button class="choice ${s.gender === 'female' ? 'on' : ''}" data-act="onb-gender" data-v="female">أنثى<small>متابعة الصلاة في وقتها وأيام العذر الشرعي</small></button>
-    ${swatches()}<div class="grow"></div><button class="btn gold block" data-act="onb-next" ${s.gender ? '' : 'disabled style="opacity:.5"'}>التالي</button>`;
+  if (st === 1) body = `${dots}<h2>اختر الجنس</h2><p>لتُعرض لك أحكام المتابعة المناسبة؛ فمثلا صلاة الجماعة في المسجد تُتابَع للرجال</p>
+    <button class="choice ${s.gender === 'male' ? 'on' : ''}" data-act="onb-gender" data-v="male">ذكر</button>
+    <button class="choice ${s.gender === 'female' ? 'on' : ''}" data-act="onb-gender" data-v="female">أنثى</button>
+    <div class="grow"></div><button class="btn gold block" data-act="onb-next" ${s.gender ? '' : 'disabled style="opacity:.5"'}>التالي</button>`;
   if (st === 2) body = `${dots}<h2>مواقيت الصلاة</h2><p>تُحسب المواقيت على جهازك، ولا يُرسل موقعك إلى أي مكان.</p>
     <button class="choice" data-act="geo">📍 استخدم موقعي الحالي<small>${s.lat != null && !s.city ? 'تم تحديد الموقع ✓' : 'يتطلب إذن الموقع مرة واحدة'}</small></button>
     <div class="field"><label>أو اختر مدينتك</label><select data-act="city">${cityOptions()}</select></div>
@@ -265,8 +284,8 @@ function renderToday() {
     h += `<section class="card"><div class="card-h"><h2>أذكار اليوم</h2><button class="pill" data-act="nav" data-v="adhkar">عرض الكل ‹</button></div><div class="cats">`;
     for (const c of adhkarCats()) {
       if (c.perPrayer && ex) continue;
-      const f = c.perPrayer ? PRAYER_IDS.reduce((a, p) => a + catFraction(d, c, c.id + ':' + p), 0) / 5 : catFraction(d, c, c.id);
-      h += `<button class="cat ${f >= 1 ? 'done' : ''}" data-act="open-cat" data-v="${c.id}"><b>${c.name}</b><div><small>${num(Math.round(f * 100))}٪</small><div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div></div></button>`;
+      const count = categoryCount(d,c), f = count.total ? count.done/count.total : 0;
+      h += `<button class="cat ${f >= 1 ? 'done' : ''}" data-act="open-cat" data-v="${c.id}"><b>${c.name}</b><div><small>${countLabel(count)}</small><div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div></div></button>`;
     }
     h += `</div></section>`;
   }
@@ -298,14 +317,19 @@ function fastingCard(k, d, ex) {
   if ([13, 14, 15].includes(hj.d) && !forbidden && hj.m !== 9) sug.push('three');
   if ((wd === 1 || wd === 4) && hj.m !== 9) sug.push('monthu');
   const fasted = d && d.f;
-  let h = `<section class="card"><div class="card-h"><h2>الصيام</h2>${sug.length ? `<span class="pill">${FASTS.find(f => f.id === sug[0]).name.split(' (')[0]}</span>` : ''}</div>`;
+  const plan = S.settings.fastingPlan || {three:true, monthu:true};
+  const options = [['three','صيام الأيام البيض (١٣ و١٤ و١٥ هجريًا)'], ['monthu','صيام الاثنين والخميس']];
+  const visible = sug.filter(id => !Object.hasOwn(plan,id) || plan[id]);
+  let h = `<section class="card"><div class="card-h"><h2>الصيام</h2>${visible.length ? `<span class="pill">${FASTS.find(f => f.id === visible[0]).name.split(' (')[0]}</span>` : ''}</div>`;
   if (forbidden) h += `<p class="small muted" style="margin:0">هذا يوم عيد أو من أيام التشريق، ولا يُصام. «أيام التشريق أيام أكلٍ وشرب» <span class="src">صحيح مسلم (1141)</span></p>`;
   else if (ex) h += `<p class="small muted" style="margin:0">لا صيام في أيام العذر، ويُقضى ما فات من رمضان. ${hj.m === 9 ? 'أُضيف هذا اليوم إلى قضاء الصيام.' : ''}</p>`;
   else {
     h += `<div class="row-sw"><span>صُمتُ هذا اليوم</span><button class="switch ${fasted ? 'on' : ''}" role="switch" aria-checked="${!!fasted}" data-act="fast" aria-label="صمت هذا اليوم"></button></div>`;
-    for (const id of sug) { const f = FASTS.find(x => x.id === id); h += `<div class="virtue"><b>${f.name}</b>: ${f.virtue}<span class="src">${f.src}</span></div>`; }
-    if (!sug.length) h += `<p class="note" style="margin:0">من الصيام المسنون: الاثنين والخميس، وثلاثة أيام من كل شهر.</p>`;
+    for (const id of visible) { const f = FASTS.find(x => x.id === id); h += `<div class="virtue"><b>${f.name}</b>: ${f.virtue}<span class="src">${f.src}</span></div>`; }
+
   }
+  h += '<fieldset class="fast-plan"><legend>خطة صيام التطوع</legend>' + options.map(([id,label]) =>
+    `<label><input type="checkbox" data-act="fast-plan" value="${id}" ${plan[id]?'checked':''}> ${label}</label>`).join('')+'</fieldset>';
   return h + '</section>';
 }
 
@@ -329,8 +353,8 @@ function renderAdhkar() {
       h += `<h3 class="sec-title">${title}</h3><div class="cats">`;
       for (const c of list) {
         if (c.perPrayer && ex) continue;
-        const f = c.perPrayer ? PRAYER_IDS.reduce((a, p) => a + catFraction(d, c, c.id + ':' + p), 0) / 5 : catFraction(d, c, c.id);
-        h += `<button class="cat ${f >= 1 ? 'done' : ''}" data-act="open-cat" data-v="${c.id}"><b>${c.name}</b><div><small>${c.daily ? num(Math.round(f * 100)) + '٪' : esc(c.hint)}</small>${c.daily ? `<div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div>` : ''}</div></button>`;
+        const count = categoryCount(d,c), f = count.total ? count.done/count.total : 0;
+        h += `<button class="cat ${f >= 1 ? 'done' : ''}" data-act="open-cat" data-v="${c.id}"><b>${c.name}</b><div><small>${count.total ? countLabel(count) : esc(c.hint)}</small>${c.daily ? `<div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div>` : ''}</div></button>`;
       }
       h += '</div>';
     };
@@ -357,7 +381,7 @@ function renderHistory() {
   let h = `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates"><strong>السجل والإحصاء</strong>تقدّمك عبر الأيام والشهور</div></div></div></header><main class="wrap">`;
   const row = (label, cur, prev, show = true) => show ? `<div class="stat"><div class="v">${pctTxt(cur)}${delta(cur, prev)}</div><div class="k">${label}</div></div>` : '';
   h += `<section class="card"><div class="card-h"><h2>المقارنة</h2></div><div class="seg">${[['day', 'يومي'], ['week', 'أسبوعي'], ['month', 'شهري']].map(([id, l]) => `<button class="${UI.cmp === id ? 'on' : ''}" data-act="cmp" data-v="${id}">${l}</button>`).join('')}</div>
-    <div class="stats">${row('الصلاة في وقتها', C1.pOntime, C0.pOntime)}${row('صلاة الجماعة', C1.pJamaah, C0.pJamaah, male())}${row('السنن والنوافل', C1.pSunnah, C0.pSunnah, S.settings.sections.sunnah)}${row('الأذكار اليومية', C1.pAdhkar, C0.pAdhkar, S.settings.sections.adhkar)}</div>
+    <div class="stats">${row('الصلاة في وقتها', C1.pOntime, C0.pOntime)}${row('صلاة الجماعة', C1.pJamaah, C0.pJamaah, male())}${row('السنن والنوافل', C1.pSunnah, C0.pSunnah, S.settings.sections.sunnah)}${historyAdhkar(C1,C0)}</div>
     <p class="note">مقارنةً مع ${plabel}. ${C0.days ? '' : 'لا توجد بيانات كافية للفترة السابقة بعد.'}</p></section>`;
   h += `<section class="card"><div class="mnav"><button data-act="month" data-v="-1" aria-label="الشهر السابق" ${M <= new Date(parseKey(S.start).getFullYear(), parseKey(S.start).getMonth(), 1) ? 'disabled style="opacity:.3"' : ''}>‹</button><h2 style="font-size:1.05rem">${monthName}</h2><button data-act="month" data-v="1" aria-label="الشهر التالي" ${mEnd >= t ? 'disabled style="opacity:.3"' : ''}>›</button></div>`;
   const wds = ['سبت', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة'];
@@ -367,15 +391,15 @@ function renderHistory() {
   for (let dn = 1; dn <= mEnd.getDate(); dn++) {
     const dt = new Date(M.getFullYear(), M.getMonth(), dn), k = keyOf(dt), fut = dt > t || k < S.start;
     const sc = fut ? null : dayScore(k), m = fut ? null : dayMetrics(k);
-    const bg = sc == null ? 'var(--soft)' : `rgba(30,107,82,${(0.12 + sc * 0.88).toFixed(2)})`;
+    const bg = sc == null ? 'var(--soft)' : `rgba(var(--heat),${(0.12 + sc * 0.88).toFixed(2)})`;
     h += `<button class="${fut ? 'fut' : ''} ${k === todayKey() ? 'today' : ''} ${m && m.ex ? 'ex' : ''}" style="background:${bg};color:${sc != null && sc > .55 ? '#fff' : 'inherit'}" ${fut ? 'disabled' : `data-act="open-day" data-v="${k}"`} aria-label="${dn}">${num(dn)}</button>`;
   }
-  h += `</div><div class="legend"><span><i style="background:rgba(30,107,82,.15)"></i>قليل</span><span><i style="background:rgba(30,107,82,.6)"></i>متوسط</span><span><i style="background:rgba(30,107,82,1)"></i>ممتاز</span>${male() ? '' : '<span><i style="background:var(--rose);border-radius:50%;width:8px;height:8px"></i>أيام العذر</span>'}</div><p class="note">اضغط على أي يوم لعرضه وتعديله.</p></section>`;
+  h += `</div><div class="legend"><span><i style="background:rgba(var(--heat),.15)"></i>قليل</span><span><i style="background:rgba(var(--heat),.6)"></i>متوسط</span><span><i style="background:rgba(var(--heat),1)"></i>ممتاز</span>${male() ? '' : '<span><i style="background:var(--rose);border-radius:50%;width:8px;height:8px"></i>أيام العذر</span>'}</div><p class="note">اضغط على أي يوم لعرضه وتعديله.</p></section>`;
   h += `<section class="card"><div class="card-h"><h2>ملخّص ${monthName}</h2><span class="pill">مقارنةً بالشهر السابق</span></div><div class="stats">
     <div class="stat"><div class="v">${num(A.logged)}</div><div class="k">صلاة مسجّلة من ${num(A.req)}</div></div>
     ${row('الصلاة في وقتها', A.pOntime, P.pOntime)}${row('صلاة الجماعة', A.pJamaah, P.pJamaah, male())}
     ${male() ? '' : `<div class="stat"><div class="v">${num(A.exDays)}</div><div class="k">أيام العذر الشرعي</div></div>`}
-    ${row('السنن والنوافل', A.pSunnah, P.pSunnah, S.settings.sections.sunnah)}${row('الأذكار اليومية', A.pAdhkar, P.pAdhkar, S.settings.sections.adhkar)}
+    ${row('السنن والنوافل', A.pSunnah, P.pSunnah, S.settings.sections.sunnah)}${historyAdhkar(A,P)}
     ${S.settings.sections.fasting ? `<div class="stat"><div class="v">${num(A.fasted)}</div><div class="k">أيام الصيام</div></div>` : ''}
     ${S.settings.sections.quran ? `<div class="stat"><div class="v">${num(A.quran)}</div><div class="k">صفحة من القرآن</div></div>` : ''}
     ${A.missed ? `<div class="stat"><div class="v">${num(A.missed)}</div><div class="k">صلاة فائتة (في القضاء)</div></div>` : ''}</div></section>`;
@@ -509,13 +533,14 @@ function useGeo() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act, v = b.dataset.v, k = UI.date;
+  if (act === 'fast-plan') return;
   if (featureAction(act,v)) return;
   if (b.closest('#sheet') && !['close-sheet', 'wipe-yes'].includes(act)) return;
   switch (act) {
     case 'close-sheet': closeSheet(); return;
     case 'nav': UI.view = v; UI.cat = null; window.scrollTo(0, 0); break;
     case 'onb-next': UI.onb++; break;
-    case 'onb-gender': S.settings.gender = v; break;
+    case 'onb-gender': delete S.settings.accent; S.settings.gender = v; break;
     case 'onb-mode': UI.gentle = v === 'gentle'; break;
     case 'onb-done': {
       if (UI.gentle) S.settings.sections = { sunnah: false, adhkar: true, fasting: false, friday: true, quran: false, qada: true };
@@ -573,7 +598,9 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'importFile' && el.files[0]) return importData(el.files[0]);
   const act = el.dataset.act;
-  if (act === 'city') {
+  if (act === 'fast-plan') {
+    S.settings.fastingPlan = {...{three:true,monthu:true},...S.settings.fastingPlan,[el.value]:el.checked};
+  } else if (act === 'city') {
     const c = CITIES.find(x => x[0] === el.value); if (!c) return;
     Object.assign(S.settings, { city: c[0], lat: c[1], lng: c[2] });
   } else if (act === 'set') {

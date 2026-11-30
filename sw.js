@@ -1,6 +1,6 @@
 /* ثبات — يعمل دون اتصال */
-const VERSION = 'thabat-v2';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'features.js', 'push.js', 'data.js', 'praytimes.js', 'manifest.webmanifest',
+const VERSION = 'thabat-v4';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'features.js', 'push.js', 'data.js', 'praytimes.js', 'manifest.webmanifest', 'manifest-blue.webmanifest','manifest-rose.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

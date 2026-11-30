@@ -7,6 +7,17 @@
 <meta name="description" content="ثبات: تطبيق لمتابعة الصلوات والسنن والأذكار اليومية بالفضائل الثابتة في السنة الصحيحة.">
 <meta name="theme-color" content="#0E3B2C">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+try {
+  const settings = JSON.parse(localStorage.getItem('thabat.v1'))?.settings || {};
+  const accent = settings.accent || ({male:'blue',female:'rose'})[settings.gender];
+  if (accent === 'blue' || accent === 'rose') {
+    document.documentElement.dataset.accent = accent;
+    document.querySelector('meta[name="theme-color"]').content = accent === 'blue' ? '#173857' : '#613447';
+    document.querySelector('link[rel="manifest"]').href = 'manifest-' + accent + '.webmanifest';
+  }
+} catch {}
+</script>
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
