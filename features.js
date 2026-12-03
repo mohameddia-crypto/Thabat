@@ -56,6 +56,12 @@ function previewRange() {
 }
 function featureAction(act,v) {
   switch(act) {
+    case 'garden': case 'names': UI.view='adhkar'; UI.cat=null; UI.worship=act; render(); window.scrollTo(0,0); return true;
+    case 'worship-back': UI.worship=null; render(); return true;
+    case 'garden-tap': gardenCounts()[gardenKey()]=gardenCount()+1; break;
+    case 'garden-reset': openSheet('<h3>تصفير عدّ «'+gardenPhrases[gardenKey()]+'»؟</h3>'+actionButton('garden-confirm','تصفير هذا الذكر'));return true;
+    case 'garden-confirm': gardenCounts()[gardenKey()]=0; closeSheet();break;
+    case 'adhan-preview': if(nativeApp)window.ThabatAndroid.previewAdhan(1);return true;
     case 'accent': S.settings.accent=v; break;
     case 'quick': {
       const t=timesFor(UI.date), now=new Date(), p=PRAYERS.filter(x=>t[x.id]<=now.getHours()+now.getMinutes()/60).pop();
@@ -74,3 +80,37 @@ function featureAction(act,v) {
   }
   save(); render(); return true;
 }
+
+const gardenPhrases={
+  subhan:'سبحان الله',hamd:'الحمد لله',azim:'سبحان الله العظيم',bihamd:'سبحان الله وبحمده',
+  tahlil:'لا إله إلا الله',takbir:'الله أكبر',istighfar:'أستغفر الله وأتوب إليه',
+  hawqala:'لا حول ولا قوة إلا بالله',salawat:'اللهم صلّ وسلّم على نبينا محمد',
+  fullTahlil:'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير'
+};
+function gardenKey(){return Object.hasOwn(gardenPhrases,S.gardenPhrase)?S.gardenPhrase:'subhan';}
+function gardenCounts(){return S.gardenCounts ||= {subhan:Number(S.tasbih)||0};}
+function gardenCount(){return Number(gardenCounts()[gardenKey()])||0;}
+function gardenLayers(count) {
+  const opacity=(value)=>Math.max(0,Math.min(1,value));
+  return '<div aria-hidden="true" class="land'+(count>100?' rainfall':'')+'"><i style="opacity:'+opacity(count/33)+'"></i><i style="opacity:'+opacity((count-33)/67)+'"></i></div>';
+}
+function worshipView(kind) {
+  const back=actionButton('worship-back','→ الأذكار');
+  if(kind==='names') return back+'<h2>أسماء الله الحسنى</h2><div class="name-grid">'+divineNames.map(([name,meaning],i)=>
+    '<article class="name-card" style="--pos:'+((i*37)%100)+'%;--hue:'+((i%7)*12-20)+'deg"><h3 lang="ar" dir="rtl">'+name+'</h3><p>'+(S.settings.language==='en'?esc(englishNames[i][0])+'<br>'+esc(englishNames[i][1]):meaning)+'</p></article>').join('')+'</div>';
+  const n=gardenCount(), key=gardenKey();
+  const options=Object.entries(gardenPhrases).map(([id,label])=>`<option value="${id}" ${id===key?'selected':''}>${label}</option>`).join('');
+  return back+`<h2>حديقة التسبيح</h2><label class="field">اختر الذكر<select id="garden-phrase">${options}</select></label>
+    <section class="garden">${gardenLayers(n)}<div class="garden-ui"><h3 class="sky-phrase" lang="ar" dir="rtl">${gardenPhrases[key]}${gardenReading(key)}</h3>
+    <button class="garden-count" data-act="garden-tap" aria-label="${gardenPhrases[key]}، ${num(n)}"><b>${num(n)}</b></button>
+    ${actionButton('garden-reset','تصفير هذا الذكر')}</div></section>`;
+
+}
+function leadMinutes(){return Math.max(0,Math.min(60,Math.floor(Number(S.settings.prayerLead)||0)));}
+function alertPrayers(){return PRAYERS.filter(p=>!Array.isArray(S.settings.alertIds)||S.settings.alertIds.includes(p.id));}
+function prayerControls(){
+  const ids=alertPrayers().map(p=>p.id);
+  return '<fieldset><legend>الصلوات التي تريد تنبيهها</legend><label><input id="all-prayers" type="checkbox" '+(ids.length===5?'checked disabled':'')+'> جميع الصلوات</label><div class="prayer-picks">'+PRAYERS.map(p=>'<label><input type="checkbox" data-prayer-choice="'+p.id+'" '+(ids.includes(p.id)?'checked':'')+'> '+p.name+'</label>').join('')+'</div></fieldset>'+
+    (nativeApp?actionButton('adhan-preview','استماع / إيقاف'):'');
+}
+function leadControl(){return '<section class="card"><h2>الاستعداد للصلاة</h2>'+prayerControls()+'<label class="field">قبل الصلاة بكم دقيقة؟<input type="number" inputmode="numeric" min="0" max="60" step="1" id="prayer-lead" value="'+leadMinutes()+'"></label><p>اختر من ١ إلى ٦٠ دقيقة، أو صفر لإيقاف التنبيه المبكر.</p><p>'+(nativeApp?'تنبيه صوتي للاستعداد، والأذان عند دخول وقت الصلاة.':'أعد تصدير المواقيت بعد التعديل لتحديث تنبيهات التقويم.')+'</p></section>';}

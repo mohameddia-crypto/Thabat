@@ -7,12 +7,17 @@ function prayerSchedule(){
   for(let i=0;i<35;i++){
     const date=addDays(now,i), k=keyOf(date), t=timesFor(k);
     if(!t) break;
-    for(const p of PRAYERS){
+    const fast=fastingReminder(date,t);
+    if(fast&&fast.at>Date.now())events.push({at:fast.at,prayer:"fast",title:fast.title});
+    for(const p of alertPrayers()){
       const at=new Date(date); at.setHours(0,Math.round(t[p.id]*60),0,0);
+      const early=+at-leadMinutes()*60000;
+      if(leadMinutes()&&early>Date.now())events.push({at:early,prayer:p.id,early:true});
       if(+at>Date.now()) events.push({at:+at,prayer:p.id});
     }
   }
-  return events;
+  for(const event of events)event.language=S.settings.language==="en"?"en":"ar";
+  return events.sort((a,b)=>a.at-b.at);
 }
 async function syncPush(sub,token){
   const events=prayerSchedule();

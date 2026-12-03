@@ -1,5 +1,5 @@
 :root{--heat:30,107,82;--button-ink:#1b2a24;--switch-off:#3b4a44;
-  --green:#0E3B2C; --green2:#134A39; --green3:#1E6B52; --gold:#C9A04A; --gold2:#E8CE8A; --gold-ink:#8A6A22;
+  --green:#093628; --green2:#134A39; --green3:#1E6B52; --gold:#C9A04A; --gold2:#E8CE8A; --gold-ink:#8A6A22;
   --bg:#F6F2E7; --card:#FFFFFF; --ink:#1B2A24; --muted:#5E6B65; --line:#E6DFCD; --soft:#EEF3EF;
   --ok:#1E7A55; --warn:#B7791F; --bad:#B3473B; --rose:#9C4F6A; --rose-bg:#F7EAF0;
   --r:16px; --fs:1;
@@ -198,3 +198,23 @@ html[data-theme="dark"][data-accent="blue"]{--ok:#94beeb;--ink:#edf4ff;--muted:#
 html[data-theme="dark"][data-accent="rose"]{--ok:#efacca;--ink:#fff0f6;--muted:#d0bec7}
 html{background:var(--green);accent-color:var(--green3)}
 .fast-plan{margin-top:12px;border:1px solid var(--line);border-radius:10px}.fast-plan label{display:block;padding:7px}
+
+.garden,.garden-strip{position:relative;isolation:isolate;overflow:hidden;border-radius:1.4rem}
+.land,.land i{position:absolute;inset:0;background: center center / cover url('icons/land0.webp');pointer-events:none}
+.land i:first-child{background-image:url('icons/land1.webp')}.land i:last-child{background-image:url('icons/land2.webp')}
+.garden{min-height:min(68vh,650px);margin:1rem 0}.garden-ui{position:relative;text-align:center;display:grid;justify-items:center;align-content:space-around;min-height:inherit;padding:1em}
+.garden-ui h2,.garden-count,.garden-ui .btn{color:white;background:#203c42e6;border:1px solid #ffffff88;padding:.45em 1em;border-radius:3em}
+.garden-count{touch-action:manipulation;display:grid;align-content:center;width:10rem;height:10rem;border-radius:50%;box-shadow:0 0 0 5px #ffffff42}.garden-count b{font-size:3em}
+.garden-strip{height:6rem;margin-bottom:.8rem}.name-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:.7rem}.name-card{position:relative;isolation:isolate;overflow:hidden;border-radius:1em;color:white;text-align:center;padding:1rem .7rem;display:grid;align-content:center;min-height:12rem;background:#253731}.name-card:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#112d36a8,#101d26dd),url('icons/land2.webp') var(--pos) 65% / 240%;filter:hue-rotate(var(--hue))}.name-card h3{font:700 1.9em Amiri,serif;margin:.3em 0;color:#fff2ca}.name-card p{margin:.4em 0;line-height:1.65}
+
+.garden-ui{grid-template-rows:1fr 2fr 1fr;align-items:center;align-content:stretch;min-height:min(74vh,700px)}.sky-phrase{font:700 clamp(1.5rem,6vw,2.4rem)/1.5 Amiri,serif;color:#fff;margin:.4em;text-shadow:0 1px 4px #102126,0 2px 8px #102126}.garden .garden-count{background:rgba(19,43,49,.18);border:2px solid #fffe;box-shadow:0 0 0 3px #0002;text-shadow:0 2px 5px #123}.garden-count b{color:white}.prayer-picks{display:flex;flex-wrap:wrap;gap:.8rem}#garden-phrase{max-width:100%}
+
+.thabat-mark{display:block;width:4.25rem;height:4.25rem;background-color:var(--gold);-webkit-mask:url(icons/thabat-mark.png) center/contain no-repeat;mask:url(icons/thabat-mark.png) center/contain no-repeat}.onb .thabat-mark{width:8rem;height:8rem;margin-inline:auto}
+
+.fast-date{display:block;margin-inline-start:2rem;color:var(--muted)}.language-picker{display:block;padding:.65rem;margin:.6rem auto;border-radius:.7rem;max-width:16rem}.header-place{font-weight:700}.land.rainfall::after{content:'';position:absolute;inset:0;background-image:repeating-linear-gradient(109deg,transparent 0 23px,#dbeeff80 24px,transparent 25px 59px);background-size:85px 34px;mask-image:repeating-linear-gradient(168deg,#000 0 8px,transparent 10px 31px);opacity:.5;animation:rainfall .65s linear infinite}@keyframes rainfall{to{background-position:-12px 34px;mask-position:-4px 32px}}@media(prefers-reduced-motion:reduce){.land.rainfall::after{animation:none;opacity:.22}}.reading-en{font-family:system-ui;font-size:1rem;line-height:1.6;margin-top:12px;text-align:start}.reading-en i{display:block;margin-bottom:.5em}
+
+.adhkar-category-heading{flex-wrap:wrap}
+.adhkar-category-heading .pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.language-picker,.language-picker option{color:var(--ink);background-color:var(--card)}
+.language-picker{border:1px solid var(--muted)}
+html[data-theme="dark"] .language-picker{color-scheme:dark}

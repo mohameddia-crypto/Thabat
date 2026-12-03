@@ -1,7 +1,7 @@
 /* ثبات — يعمل دون اتصال */
-const VERSION = 'thabat-v4';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'features.js', 'push.js', 'data.js', 'praytimes.js', 'manifest.webmanifest', 'manifest-blue.webmanifest','manifest-rose.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
+const VERSION = 'thabat-v12';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js','names.js','icons/land0.webp','icons/land1.webp','icons/land2.webp', 'features.js','language.js','readings-en.js', 'push.js', 'calendar.js','city-list.js','locations.js', 'data.js', 'praytimes.js', 'manifest.webmanifest', 'manifest-blue.webmanifest','manifest-rose.webmanifest',
+  'icons/thabat-mark.png','icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('thabat-') && k !== VERSION && k !== 'thabat-fonts').map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -29,7 +29,8 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./')));
 });
 self.addEventListener('push', event=>{
-  const names={fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
   const data=event.data?.json() || {};
-  event.waitUntil(self.registration.showNotification('ثبات · حان وقت صلاة '+(names[data.prayer] || ''),{icon:'icons/icon-192.png',tag:'prayer-'+data.at,lang:'ar',dir:'rtl'}));
+  const en=data.language==='en';
+  const names=en?{fajr:'Fajr',dhuhr:'Dhuhr',asr:'Asr',maghrib:'Maghrib',isha:'Isha'}:{fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
+  event.waitUntil(self.registration.showNotification(data.prayer==='fast'?data.title:(en?(data.early?'Prepare for ':'Time for '):data.early?'ثبات · اقترب موعد صلاة ':'ثبات · حان وقت صلاة ')+(names[data.prayer] || ''),{icon:'icons/icon-192.png',tag:'prayer-'+data.at,lang:en?'en':'ar',dir:en?'ltr':'rtl'}));
 });

@@ -6,7 +6,8 @@ const pad = n => String(n).padStart(2, '0');
 const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const num = n => Number(n).toLocaleString('ar-EG');
+const locale = () => S.settings.language === 'en' ? 'en-GB' : 'ar-EG';
+const num = n => Number(n).toLocaleString(locale());
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const todayKey = () => keyOf(new Date());
 const PRAYER_IDS = PRAYERS.map(p => p.id);
@@ -66,11 +67,11 @@ function hijri(date) {
   try {
     const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(d);
     const g = t => parseInt((parts.find(p => p.type === t) || {}).value, 10);
-    const text = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+    const text = new Intl.DateTimeFormat(locale() === 'en-GB' ? 'en-GB-u-ca-islamic-umalqura' : 'ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
     return { d: g('day'), m: g('month'), y: g('year'), text };
   } catch (e) { return { d: 0, m: 0, y: 0, text: '' }; }
 }
-const gregText = date => date.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const gregText = date => date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /* ————— المواقيت ————— */
 function timesFor(k) {
@@ -80,8 +81,8 @@ function timesFor(k) {
 }
 function fmtTime(h) {
   let m = Math.round(h * 60) % 1440, hh = Math.floor(m / 60), mm = m % 60;
-  const ap = hh < 12 ? 'ص' : 'م'; hh = hh % 12 || 12;
-  return `${num(hh)}:${num(pad(mm)).padStart(2, '٠')} ${ap}`;
+  const ap = locale()==='en-GB' ? (hh<12?'AM':'PM') : (hh<12?'ص':'م'); hh = hh % 12 || 12;
+  return `${num(hh)}:${num(pad(mm)).padStart(2, locale()==='en-GB'?'0':'٠')} ${ap}`;
 }
 function nextPrayer() {
   const t = timesFor(todayKey()); if (!t) return null;
@@ -94,12 +95,16 @@ const fmtLeft = h => { const m = Math.max(0, Math.round(h * 60)); const hh = Mat
 
 /* ————— المقاييس والإحصاء ————— */
 function adhkarCats() { return ADHKAR.filter(c => c.daily); }
+function repetitions(item, instance) {
+  if (['afterprayer:fajr','afterprayer:maghrib'].includes(instance) && ['ap_ikhlas','ap_falaq','ap_nas'].includes(item.id)) return 3;
+  return item.count;
+}
 function dhikrCount(d, c, instances) {
   const items = c.items.filter(item => item.count > 0);
   let done = 0;
   for (const instance of instances) {
     const counts = d?.a?.[instance] || {};
-    done += items.filter(item => (counts[item.id] || 0) >= item.count).length;
+    done += items.filter(item => (counts[item.id] || 0) >= repetitions(item,instance)).length;
   }
   return {done, total: items.length * instances.length};
 }
@@ -191,7 +196,8 @@ function virtueSheet(title, virtue, src) { openSheet(`<h3 style="margin-bottom:1
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 function applyTheme() {
   document.documentElement.dataset.accent=palette();
-  document.querySelector('meta[name="theme-color"]').content=({blue:'#173857',rose:'#613447',green:'#0e3b2c'})[palette()];
+  document.querySelector('meta[name="theme-color"]').content=({blue:'#173857',rose:'#613447',green:'#093628'})[palette()];
+  if(nativeApp)window.ThabatAndroid.color(document.querySelector('meta[name="theme-color"]').content);
   const manifest = document.querySelector('link[rel="manifest"]');
   const manifestPath = palette()==='green' ? 'manifest.webmanifest' : 'manifest-'+palette()+'.webmanifest';
   if(manifest.getAttribute('href')!==manifestPath) manifest.setAttribute('href',manifestPath);
@@ -213,10 +219,20 @@ function renderNav() {
   const n = $('#nav'); n.hidden = !S.onboarded;
   n.innerHTML = tabs.map(([id, l]) => `<button data-act="nav" data-v="${id}" class="${UI.view === id ? 'on' : ''}" aria-label="${l}">${ICONS[id]}<span>${l}</span></button>`).join('');
 }
-const logoHTML = `<div><div class="logo">ثَبَات</div><div class="logo-orn"><i></i><b></b><i></i></div></div>`;
+const logoHTML = `<span class="thabat-mark" role="img" aria-label="ثبات"></span>`;
+function locationHeading() {
+  const {lat,lng,city} = S.settings;
+  if (lat == null) return '';
+  let place = city;
+  if (!place || place === 'إحداثيات مخصصة') {
+    const nearest = nearestCity(lat,lng);
+    place = nearest || (lat.toFixed(2)+'°, '+lng.toFixed(2)+'°');
+  }
+  return '<strong class="header-place">'+esc(place)+'</strong>';
+}
 function header(extra) {
   const k = UI.date, date = parseKey(k), h = hijri(date);
-  return `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates"><strong>${gregText(date)}</strong>${esc(h.text)}</div></div>${extra || ''}</div></header>`;
+  return `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates">${locationHeading()}<strong>${gregText(date)}</strong>${esc(h.text)}</div></div>${extra || ''}</div></header>`;
 }
 
 /* ————— الإعداد الأول ————— */
@@ -224,7 +240,7 @@ function renderOnboarding() {
   const s = S.settings, st = UI.onb;
   const dots = `<div class="steps">${[0, 1, 2, 3].map(i => `<i class="${i === st ? 'on' : ''}"></i>`).join('')}</div>`;
   let body = '';
-  if (st === 0) body = `<div class="grow"></div><div class="logo">ثَبَات</div><div class="logo-orn"><i></i><b></b><i></i></div>
+  if (st === 0) body = `<div class="grow"></div>${logoHTML}
     <h2>رفيقك في المداومة على العبادات اليومية</h2><p>الصلوات والسنن والأذكار، بالفضائل الثابتة في السنة الصحيحة فقط.</p>
     <p class="hadith">«${CONSISTENCY.text}»</p><span class="src">${CONSISTENCY.src}</span><div class="grow"></div>
     <button class="btn gold block" data-act="onb-next">ابدأ</button><p class="small" style="margin-top:12px">سجل عباداتك يبقى على جهازك فقط. لا حساب، ولا إعلانات.</p>`;
@@ -234,18 +250,18 @@ function renderOnboarding() {
     <div class="grow"></div><button class="btn gold block" data-act="onb-next" ${s.gender ? '' : 'disabled style="opacity:.5"'}>التالي</button>`;
   if (st === 2) body = `${dots}<h2>مواقيت الصلاة</h2><p>تُحسب المواقيت على جهازك، ولا يُرسل موقعك إلى أي مكان.</p>
     <button class="choice" data-act="geo">📍 استخدم موقعي الحالي<small>${s.lat != null && !s.city ? 'تم تحديد الموقع ✓' : 'يتطلب إذن الموقع مرة واحدة'}</small></button>
-    <div class="field"><label>أو اختر مدينتك</label><select data-act="city">${cityOptions()}</select></div>
+    <div class="field"><label>أو اختر مدينتك</label><select data-act="city">${cityOptions()}</select></div><button class="btn block" data-act="other-city">مدينتي غير موجودة · البحث أو إدخال الإحداثيات</button>
     <div class="field"><label>طريقة الحساب</label><select data-act="set" data-k="method">${methodOptions()}</select></div>
     <div class="grow"></div><button class="btn gold block" data-act="onb-next">التالي</button><button class="btn block" style="background:transparent;color:#D9CFB4;margin-top:6px" data-act="onb-next">تخطَّ الآن</button>`;
   if (st === 3) body = `${dots}<h2>كيف تحب أن تبدأ؟</h2><p>«${CONSISTENCY.text}» — ابدأ بما تستطيع المداومة عليه، وأضف المزيد متى شئت من الإعدادات.</p>
     <button class="choice ${UI.gentle ? 'on' : ''}" data-act="onb-mode" data-v="gentle">البداية الهادئة<small>الصلوات المفروضة مع الأذكار اليومية</small></button>
     <button class="choice ${UI.gentle === false ? 'on' : ''}" data-act="onb-mode" data-v="full">كل الأقسام<small>الصلوات، السنن، الأذكار، الصيام، الجمعة، القرآن، والقضاء</small></button>
     <div class="grow"></div><button class="btn gold block" data-act="onb-done">ابدأ رحلة الثبات</button>`;
-  $('#app').innerHTML = `<div class="onb">${body}</div>`;
+  $('#app').innerHTML = `<div class="onb">${st===0?languagePicker():""}${body}</div>`;
 }
 function cityOptions() {
   const s = S.settings;
-  return `<option value="">— اختر —</option>` + CITIES.map(([n]) => `<option ${s.city === n ? 'selected' : ''}>${n}</option>`).join('');
+  return `<option value="">${s.city && !CITIES.some(([n])=>n===s.city) ? esc(s.city) : "— اختر —"}</option>` + CITIES.map(([n]) => `<option value="${esc(n)}" ${s.city === n ? 'selected' : ''}>${n}</option>`).join('');
 }
 function methodOptions() { return Object.entries(PT.METHODS).map(([id, m]) => `<option value="${id}" ${S.settings.method === id ? 'selected' : ''}>${m.name}</option>`).join(''); }
 
@@ -254,7 +270,7 @@ function renderToday() {
   const k = UI.date, isToday = k === todayKey(), d = day(k), sec = S.settings.sections;
   const t = timesFor(k), ex = !male() && d && d.ex;
   let extra = `<div class="daynav"><button data-act="day" data-v="-1" aria-label="اليوم السابق" ${k <= S.start ? 'disabled' : ''}>‹</button>
-    <span class="lbl">${isToday ? 'اليوم' : esc(parseKey(k).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>
+    <span class="lbl">${isToday ? 'اليوم' : esc(parseKey(k).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }))}</span>
     ${isToday ? '<span style="width:44px"></span>' : '<button class="today-btn" data-act="goto-today">اليوم</button>'}
     <button data-act="day" data-v="1" aria-label="اليوم التالي" ${isToday ? 'disabled' : ''}>›</button></div>`;
   const np = isToday && nextPrayer();
@@ -282,6 +298,7 @@ function renderToday() {
   }
   if (sec.adhkar) {
     h += `<section class="card"><div class="card-h"><h2>أذكار اليوم</h2><button class="pill" data-act="nav" data-v="adhkar">عرض الكل ‹</button></div><div class="cats">`;
+    h+='<button class="cat" data-act="garden"><b>حديقة التسبيح</b></button>';
     for (const c of adhkarCats()) {
       if (c.perPrayer && ex) continue;
       const count = categoryCount(d,c), f = count.total ? count.done/count.total : 0;
@@ -306,6 +323,22 @@ function renderToday() {
   h += '</main>';
   $('#app').innerHTML = h;
 }
+function fastPlan(){
+  const old=S.settings.fastingPlan||{};
+  return {monday:old.monday??old.monthu??true,thursday:old.thursday??old.monthu??true,three:old.three??true};
+}
+function fastingReminder(evening,times){
+  if(!Number.isFinite(times?.isha)||!S.settings.sections.fasting)return null;
+  const tomorrow=addDays(evening,1), hj=hijri(tomorrow), plan=fastPlan();
+  if(!hj.m||hj.m===9||(hj.m===10&&hj.d===1)||(hj.m===12&&hj.d>=10&&hj.d<=13))return null;
+  const reasons=[];
+  if(plan.monday&&tomorrow.getDay()===1)reasons.push('الاثنين');
+  if(plan.thursday&&tomorrow.getDay()===4)reasons.push('الخميس');
+  if(plan.three&&hj.d>=13&&hj.d<=15)reasons.push('من الأيام البيض');
+  if(!reasons.length)return null;
+  const at=new Date(evening);at.setHours(0,Math.round(times.isha*60)+1,0,0);
+  return {at:+at,title:S.settings.language==='en'?'Tomorrow: '+reasons.map(englishText).join(', ')+' · Fasting reminder':'غدًا '+reasons.join('، ')+' · تذكير بنيّة الصيام'};
+}
 function fastingCard(k, d, ex) {
   const date = parseKey(k), hj = hijri(date), wd = date.getDay();
   const forbidden = (hj.m === 10 && hj.d === 1) || (hj.m === 12 && hj.d >= 10 && hj.d <= 13);
@@ -315,10 +348,11 @@ function fastingCard(k, d, ex) {
   if (hj.m === 1 && (hj.d === 9 || hj.d === 10)) sug.push('ashura');
   if (hj.m === 10 && hj.d > 1) sug.push('shawwal');
   if ([13, 14, 15].includes(hj.d) && !forbidden && hj.m !== 9) sug.push('three');
-  if ((wd === 1 || wd === 4) && hj.m !== 9) sug.push('monthu');
+  if (((wd === 1 && fastPlan().monday) || (wd === 4 && fastPlan().thursday)) && !forbidden && hj.m !== 9) sug.push('monthu');
   const fasted = d && d.f;
-  const plan = S.settings.fastingPlan || {three:true, monthu:true};
-  const options = [['three','صيام الأيام البيض (١٣ و١٤ و١٥ هجريًا)'], ['monthu','صيام الاثنين والخميس']];
+  const plan = fastPlan();
+  const upcoming = upcomingFasts();
+  const options = [['three','صيام الأيام البيض (١٣ و١٤ و١٥ هجريًا)'], ['monday','صيام الاثنين'], ['thursday','صيام الخميس']];
   const visible = sug.filter(id => !Object.hasOwn(plan,id) || plan[id]);
   let h = `<section class="card"><div class="card-h"><h2>الصيام</h2>${visible.length ? `<span class="pill">${FASTS.find(f => f.id === visible[0]).name.split(' (')[0]}</span>` : ''}</div>`;
   if (forbidden) h += `<p class="small muted" style="margin:0">هذا يوم عيد أو من أيام التشريق، ولا يُصام. «أيام التشريق أيام أكلٍ وشرب» <span class="src">صحيح مسلم (1141)</span></p>`;
@@ -329,26 +363,41 @@ function fastingCard(k, d, ex) {
 
   }
   h += '<fieldset class="fast-plan"><legend>خطة صيام التطوع</legend>' + options.map(([id,label]) =>
-    `<label><input type="checkbox" data-act="fast-plan" value="${id}" ${plan[id]?'checked':''}> ${label}</label>`).join('')+'</fieldset>';
+    `<label><input type="checkbox" data-act="fast-plan" value="${id}" ${plan[id]?'checked':''}> ${label}<small class="fast-date">${upcoming[id]?gregText(upcoming[id]):"—"}</small></label>`).join('')+'</fieldset><p class="small">يأتي تذكير نية الصيام بعد العشاء بدقيقة في الليلة السابقة. فعّل التنبيهات من الإعدادات أو صدّر المواقيت إلى التقويم.</p>';
   return h + '</section>';
 }
 
 /* ————— الأذكار ————— */
+function upcomingFasts() {
+  const result = {};
+  const today = parseKey(todayKey());
+  for (let i=1; i<=90 && Object.keys(result).length<3; i++) {
+    const date=addDays(today,i), hj=hijri(date);
+    if (!hj.d || hj.m===9 || (hj.m===10 && hj.d===1) || (hj.m===12 && hj.d>=10 && hj.d<=13)) continue;
+    if(date.getDay()===1) result.monday ??= date;
+    if(date.getDay()===4) result.thursday ??= date;
+    if(hj.d>=13 && hj.d<=15) result.three ??= date;
+  }
+  return result;
+}
 function catInst(c) { return c.perPrayer ? c.id + ':' + UI.apPrayer : c.id; }
 function dhikrCard(c, it) {
   const d = day(UI.date), a = (d && d.a[catInst(c)]) || {}, n = a[it.id] || 0;
-  const done = it.count > 0 && n >= it.count, open = UI.openV[c.id + it.id];
+  const done = repetitions(it,catInst(c)) > 0 && n >= repetitions(it,catInst(c)), open = UI.openV[c.id + it.id];
   return `<article class="dhikr ${done ? 'done' : ''}" id="dk-${it.id}" data-act="tap" data-v="${it.id}">
-    ${it.title ? `<div class="ttl">${it.title}</div>` : ''}<div class="txt">${it.text}</div>
+    ${repetitions(it,catInst(c))>=33 ? '<div class="garden-strip">'+gardenLayers(n)+'</div>' : ''}
+    ${it.title ? `<div class="ttl">${it.title}</div>` : ''}<div class="txt" lang="ar" dir="rtl">${it.text}</div>${readingHTML(c,it)}
     ${open ? `<div class="virtue">${it.virtue}<span class="src">${it.src}</span></div>` : ''}
     <div class="dk-foot"><button class="mini" data-act="vtoggle" data-v="${it.id}" aria-expanded="${!!open}">الفضل</button>
       <button class="mini" data-act="dec" data-v="${it.id}" aria-label="إنقاص واحد">−١</button><button class="mini" data-act="reset" data-v="${it.id}" aria-label="إعادة العدّ">↺</button>
-      <button class="counter" data-act="tap" data-v="${it.id}" aria-label="عدّ">${done ? '✓ ' + num(it.count) : it.count > 0 ? `${num(n)} <small>/ ${num(it.count)}</small>` : num(n)}</button></div></article>`;
+      <button class="counter" data-act="tap" data-v="${it.id}" aria-label="عدّ">${done ? '✓ ' + num(repetitions(it,catInst(c))) : repetitions(it,catInst(c)) > 0 ? `${num(n)} <small>/ ${num(repetitions(it,catInst(c)))}</small>` : num(n)}</button></div></article>`;
 }
 function renderAdhkar() {
   const k = UI.date, d = day(k), ex = !male() && d && d.ex;
-  let h = header(`<div class="daynav"><span class="lbl" style="padding:0 10px">${k === todayKey() ? 'أذكار اليوم' : 'أذكار ' + parseKey(k).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}</span>${k === todayKey() ? '' : '<button class="today-btn" data-act="goto-today">اليوم</button>'}</div>`) + '<main class="wrap">';
+  let h = header(`<div class="daynav"><span class="lbl" style="padding:0 10px">${k === todayKey() ? 'أذكار اليوم' : 'أذكار ' + parseKey(k).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>${k === todayKey() ? '' : '<button class="today-btn" data-act="goto-today">اليوم</button>'}</div>`) + '<main class="wrap">';
+  if(UI.worship){ $('#app').innerHTML=h+worshipView(UI.worship)+'</main>'; return; }
   if (!UI.cat) {
+    h+=actionButton('garden','حديقة التسبيح')+actionButton('names','أسماء الله الحسنى');
     const group = (title, list) => {
       h += `<h3 class="sec-title">${title}</h3><div class="cats">`;
       for (const c of list) {
@@ -362,7 +411,7 @@ function renderAdhkar() {
     group('أذكار المناسبات والذكر المطلق', ADHKAR.filter(c => !c.daily));
   } else {
     const c = ADHKAR.find(x => x.id === UI.cat);
-    h += `<button class="back" data-act="close-cat" style="color:var(--gold-ink)">→ كل الأذكار</button><div class="card-h"><h2 style="font-size:1.2rem">${c.name}</h2><span class="pill">${esc(c.hint)}</span></div>`;
+    h += `<button class="back" data-act="close-cat" style="color:var(--gold-ink)">→ كل الأذكار</button><div class="card-h adhkar-category-heading"><h2 style="font-size:1.2rem">${c.name}</h2><span class="pill">${esc(c.hint)}</span></div>`;
     if (c.perPrayer) h += `<div class="seg">${PRAYERS.map(p => { const f = catFraction(d, c, c.id + ':' + p.id); return `<button class="${UI.apPrayer === p.id ? 'on' : ''}" data-act="ap" data-v="${p.id}">${prayerName(p, k)}${f >= 1 ? ' ✓' : ''}</button>`; }).join('')}</div>`;
     h += c.items.map(it => dhikrCard(c, it)).join('');
   }
@@ -377,8 +426,8 @@ function renderHistory() {
   const mk = rangeKeys(M, mEnd), pk = rangeKeys(new Date(M.getFullYear(), M.getMonth() - 1, 1), new Date(M.getFullYear(), M.getMonth(), 0));
   const A = aggregate(mk), P = aggregate(pk);
   const [cw, pw, plabel] = windows(UI.cmp), C1 = aggregate(rangeKeys(...cw)), C0 = aggregate(rangeKeys(...pw));
-  const monthName = M.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
-  let h = `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates"><strong>السجل والإحصاء</strong>تقدّمك عبر الأيام والشهور</div></div></div></header><main class="wrap">`;
+  const monthName = M.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+  let h = `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates">${locationHeading()}<strong>السجل والإحصاء</strong>تقدّمك عبر الأيام والشهور</div></div></div></header><main class="wrap">`;
   const row = (label, cur, prev, show = true) => show ? `<div class="stat"><div class="v">${pctTxt(cur)}${delta(cur, prev)}</div><div class="k">${label}</div></div>` : '';
   h += `<section class="card"><div class="card-h"><h2>المقارنة</h2></div><div class="seg">${[['day', 'يومي'], ['week', 'أسبوعي'], ['month', 'شهري']].map(([id, l]) => `<button class="${UI.cmp === id ? 'on' : ''}" data-act="cmp" data-v="${id}">${l}</button>`).join('')}</div>
     <div class="stats">${row('الصلاة في وقتها', C1.pOntime, C0.pOntime)}${row('صلاة الجماعة', C1.pJamaah, C0.pJamaah, male())}${row('السنن والنوافل', C1.pSunnah, C0.pSunnah, S.settings.sections.sunnah)}${historyAdhkar(C1,C0)}</div>
@@ -416,7 +465,7 @@ function renderHistory() {
 /* ————— القضاء ————— */
 function renderQada() {
   const q = S.qada, total = PRAYER_IDS.reduce((a, p) => a + q[p], 0);
-  let h = `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates"><strong>القضاء</strong>${total ? `${num(total)} صلاة متبقية` : 'لا صلوات فائتة'}</div></div></div></header><main class="wrap">`;
+  let h = `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates">${locationHeading()}<strong>القضاء</strong>${total ? `${num(total)} صلاة متبقية` : 'لا صلوات فائتة'}</div></div></div></header><main class="wrap">`;
   h += `<section class="card"><p class="hadith" style="margin:0">«${QADA_NOTE.text}»</p><p class="src">${QADA_NOTE.src}</p></section>`;
   h += `<section class="card"><div class="card-h"><h2>الصلوات الفائتة</h2><span class="pill">قضيتَ ${num(S.qadaDone)}</span></div>`;
   for (const p of PRAYERS) h += `<div class="qrow"><span class="n">${p.name}</span><button class="mini" data-act="qada" data-p="${p.id}" data-v="1" aria-label="إضافة">+</button><span class="c">${num(q[p.id])}</span><button class="btn ${q[p.id] ? '' : 'ghost'}" data-act="qada-done" data-p="${p.id}" ${q[p.id] ? '' : 'disabled'}>قضيتُ واحدة</button></div>`;
@@ -430,14 +479,15 @@ function renderQada() {
 function renderSettings() {
   const s = S.settings, sec = s.sections;
   const sw = (act, on, label, sub, k) => `<div class="row-sw"><div>${label}${sub ? `<div class="small muted">${sub}</div>` : ''}</div><button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" data-act="${act}" ${k ? `data-k="${k}"` : ''} aria-label="${label}"></button></div>`;
-  let h = `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates"><strong>الإعدادات</strong>خصّص ثبات كما يناسبك</div></div></div></header><main class="wrap">`;
+  let h = `<header class="head"><div class="wrap"><div class="row">${logoHTML}<div class="dates">${locationHeading()}<strong>الإعدادات</strong>خصّص ثبات كما يناسبك</div></div></div></header><main class="wrap">`;
+  h += languagePicker();
   h += `<section class="card"><div class="card-h"><h2>الجنس</h2></div><div class="seg"><button class="${s.gender === 'male' ? 'on' : ''}" data-act="gender" data-v="male">ذكر</button><button class="${s.gender === 'female' ? 'on' : ''}" data-act="gender" data-v="female">أنثى</button></div></section>`;
-  h += `<section class="card"><div class="card-h"><h2>مواقيت الصلاة</h2><span class="pill">${s.lat != null ? (s.city || 'موقعي') : 'غير محدد'}</span></div>
+  h += `<section class="card"><div class="card-h"><h2>مواقيت الصلاة</h2><span class="pill">${s.lat != null ? (esc(s.city) || 'موقعي') : 'غير محدد'}</span></div>
     <button class="btn ghost block" data-act="geo" style="margin-bottom:12px">📍 استخدم موقعي الحالي</button>
-    <div class="field"><label>المدينة</label><select data-act="city">${cityOptions()}</select></div>
+    <div class="field"><label>المدينة</label><select data-act="city">${cityOptions()}</select></div><button class="btn block" data-act="other-city">مدينتي غير موجودة · البحث أو إدخال الإحداثيات</button>
     <div class="field"><label>طريقة الحساب</label><select data-act="set" data-k="method">${methodOptions()}</select></div>
     <div class="field"><label>وقت العصر</label><select data-act="set" data-k="asr"><option value="std" ${s.asr === 'std' ? 'selected' : ''}>الجمهور (ظل المثل)</option><option value="hanafi" ${s.asr === 'hanafi' ? 'selected' : ''}>الحنفية (ظل المثلين)</option></select></div>
-    ${sw('remind', s.remind, 'تنبيه عند دخول وقت الصلاة', 'يعمل أثناء فتح التطبيق على الجهاز')}<p class="small">لتنبيهات الإغلاق يُرسل اشتراك الجهاز ومواعيد الصلاة فقط لخادم التنبيهات. على آيفون أضف ثبات إلى الشاشة الرئيسية أولًا.</p>${actionButton('push-toggle', pushActive()?'إيقاف تنبيهات الإغلاق':'تفعيل تنبيهات الإغلاق')}</section>`;
+    ${nativeApp ? nativeControls() : `${sw('remind', s.remind, 'تنبيه عند دخول وقت الصلاة', 'يعمل أثناء فتح التطبيق على الجهاز')}<p class="small">لتنبيهات الإغلاق يُرسل اشتراك الجهاز ومواعيد الصلاة فقط لخادم التنبيهات. على آيفون أضف ثبات إلى الشاشة الرئيسية أولًا.</p>${actionButton('push-toggle', pushActive()?'إيقاف تنبيهات الإغلاق':'تفعيل تنبيهات الإغلاق')}`}</section>`;
   h += `<section class="card"><div class="card-h"><h2>الأقسام</h2></div>
     ${sw('section', sec.sunnah, 'السنن الرواتب والنوافل', '', 'sunnah')}${sw('section', sec.adhkar, 'الأذكار اليومية', '', 'adhkar')}${sw('section', sec.fasting, 'الصيام', '', 'fasting')}
     ${sw('section', sec.friday, 'سنن يوم الجمعة', '', 'friday')}${sw('section', sec.quran, 'وِرد القرآن', '', 'quran')}${sw('section', sec.qada, 'القضاء', '', 'qada')}
@@ -446,9 +496,10 @@ function renderSettings() {
     <div class="field"><label>المظهر</label><select data-act="set" data-k="theme"><option value="auto" ${s.theme === 'auto' ? 'selected' : ''}>تلقائي</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>فاتح</option><option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>داكن</option></select></div>
     <div class="field"><label>حجم الخط</label><select data-act="set" data-k="fontScale" data-num="1">${[[0.9, 'صغير'], [1, 'عادي'], [1.12, 'كبير'], [1.25, 'كبير جدًا']].map(([v, l]) => `<option value="${v}" ${s.fontScale === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="field"><label>تعديل التاريخ الهجري</label><select data-act="set" data-k="hijriOffset" data-num="1">${[-2, -1, 0, 1, 2].map(v => `<option value="${v}" ${s.hijriOffset === v ? 'selected' : ''}>${v === 0 ? 'بدون تعديل' : (v > 0 ? '+' : '−') + num(Math.abs(v)) + ' يوم'}</option>`).join('')}</select></div></section>`;
-  const lb = S.lastBackup ? new Date(S.lastBackup).toLocaleDateString('ar-EG') : 'لم تُحفظ نسخة بعد';
+  const lb = S.lastBackup ? new Date(S.lastBackup).toLocaleDateString(locale()) : 'لم تُحفظ نسخة بعد';
   h += `<section class="card"><div class="card-h"><h2>النسخ الاحتياطي</h2><span class="pill">آخر تصدير: ${lb}</span></div>${sw("backup-reminder",s.backupReminder,"تذكير داخل التطبيق كل ٣٠ يومًا","")}<p class="small muted" style="margin-top:0">بياناتك محفوظة على هذا الجهاز. احفظ نسخة احتياطية بين حين وآخر لتنقلها أو تستعيدها.</p>
     <div style="display:flex;gap:8px"><button class="btn gold" style="flex:1" data-act="export">حفظ نسخة</button><button class="btn ghost" style="flex:1" data-act="import">استعادة نسخة</button></div><input id="importFile" type="file" accept="application/json,.json" hidden></section>`;
+  h += leadControl()+calendarPanel();
   h += `<section class="card"><div class="card-h"><h2>عن ثبات</h2></div><p class="small" style="margin-top:0">كل فضيلة معروضة مع مصدرها من الصحيحين أو السنن، ولا يُعرض إلا ما صحّ أو حسُن. المواقيت تُحسب على الجهاز، وتبقى سجلات العبادة على جهازك.</p>
     <button class="btn danger block" data-act="wipe">حذف كل البيانات</button></section></main>`;
   $('#app').innerHTML = h;
@@ -456,11 +507,13 @@ function renderSettings() {
 
 /* ————— العرض العام ————— */
 function render() {
+  document.documentElement.lang = S.settings.language==='en'?'en':'ar';
+  document.documentElement.dir = S.settings.language==='en'?'ltr':'rtl';
   applyTheme();
   if (!S.onboarded) { $('#nav').hidden = true; return renderOnboarding(); }
   renderNav();
   ({ today: renderToday, adhkar: renderAdhkar, history: renderHistory, qada: renderQada, settings: renderSettings })[UI.view]();
-  if(UI.view === "today") enhanceToday();
+  if(UI.view === "today") {enhanceToday();showCalendarNudge();}
 }
 
 /* ————— الأحداث ————— */
@@ -489,20 +542,21 @@ function tapDhikr(id, deltaN) {
   const before = a[id] || 0;
   if (deltaN === 0) a[id] = 0;
   else a[id] = Math.max(0, before + deltaN);
-  if (it.count > 0 && deltaN > 0 && before >= it.count) a[id] = before;
+  if (repetitions(it,inst) > 0 && deltaN > 0 && before >= repetitions(it,inst)) a[id] = before;
   save();
-  const remaining = c.items.filter(x => x.count > 0 && (a[x.id] || 0) < x.count);
-  S.resume = it.count > 0 && !remaining.length ? null : {date:UI.date, cat:c.id, prayer:UI.apPrayer, item:it.count > 0 && a[id] >= it.count ? remaining[0].id : id}; save();
+  const remaining = c.items.filter(x => repetitions(x,inst) > 0 && (a[x.id] || 0) < repetitions(x,inst));
+  S.resume = repetitions(it,inst) > 0 && !remaining.length ? null : {date:UI.date, cat:c.id, prayer:UI.apPrayer, item:repetitions(it,inst) > 0 && a[id] >= repetitions(it,inst) ? remaining[0].id : id}; save();
   const el = document.getElementById('dk-' + id);
   if (el) el.outerHTML = dhikrCard(c, it);
-  if (it.count > 0 && deltaN > 0 && before < it.count && a[id] >= it.count) {
+  if (repetitions(it,inst) > 0 && deltaN > 0 && before < repetitions(it,inst) && a[id] >= repetitions(it,inst)) {
     buzz([20, 40, 20]);
-    const idx = c.items.indexOf(it), next = c.items.slice(idx + 1).find(x => x.count > 0 && ((d.a[inst] || {})[x.id] || 0) < x.count);
+    const idx = c.items.indexOf(it), next = c.items.slice(idx + 1).find(x => repetitions(x,inst) > 0 && ((d.a[inst] || {})[x.id] || 0) < repetitions(x,inst));
     if (next) setTimeout(() => { const n = document.getElementById('dk-' + next.id); n && n.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 250);
-    else if (c.items.every(x => !(x.count > 0) || ((d.a[inst] || {})[x.id] || 0) >= x.count)) toast(`اكتملت ${c.name}، تقبّل الله منك`);
+    else if (c.items.every(x => !(repetitions(x,inst) > 0) || ((d.a[inst] || {})[x.id] || 0) >= repetitions(x,inst))) toast(`اكتملت ${c.name}، تقبّل الله منك`);
   } else if (deltaN > 0) buzz(6);
 }
 function exportData() {
+  if(nativeApp){window.ThabatAndroid.backup(JSON.stringify(S));return;}
   S.lastBackup = Date.now(); save();
   const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `thabat-backup-${todayKey()}.json`;
@@ -521,24 +575,23 @@ function importData(file) {
   };
   r.readAsText(file);
 }
-function useGeo() {
-  if (!navigator.geolocation) return toast('تحديد الموقع غير مدعوم على هذا الجهاز');
-  toast('جارٍ تحديد الموقع…');
-  navigator.geolocation.getCurrentPosition(p => {
-    S.settings.lat = +p.coords.latitude.toFixed(4); S.settings.lng = +p.coords.longitude.toFixed(4); S.settings.city = '';
-    save(); toast('تم تحديد موقعك'); render(); scheduleReminders(); refreshPush();
-  }, () => toast('لم يُسمح بالوصول للموقع؛ اختر مدينتك من القائمة'), { timeout: 15000, maximumAge: 86400000 });
-}
-
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act, v = b.dataset.v, k = UI.date;
   if (act === 'fast-plan') return;
+  if(act==='calendar-export')return exportCalendar();
+  if(act==='calendar-subscribe')return subscribeRenewal();
+  if(nativeApp && act==='android-toggle'){if(S.settings.lat==null)return toast('اختر المدينة أولًا');syncNative();window.ThabatAndroid.toggle();return;}
+  if(nativeApp && act==='android-exact')return window.ThabatAndroid.alarmAccess();
+  if(nativeApp && act==='android-notifications')return window.ThabatAndroid.notificationSettings();
+  if(act==='other-city'){locationSerial++;openCitySearch();return;}
+  if(act==='save-coordinates')return saveCoordinates();
+  if(act==='world-city'){const [name,,ar,cc,lat,lon]=worldCities[Number(v)];closeSheet();return saveLocation(lat,lon,(ar||name)+' · '+cc);}
   if (featureAction(act,v)) return;
   if (b.closest('#sheet') && !['close-sheet', 'wipe-yes'].includes(act)) return;
   switch (act) {
     case 'close-sheet': closeSheet(); return;
-    case 'nav': UI.view = v; UI.cat = null; window.scrollTo(0, 0); break;
+    case 'nav': UI.worship=null; UI.view = v; UI.cat = null; window.scrollTo(0, 0); break;
     case 'onb-next': UI.onb++; break;
     case 'onb-gender': delete S.settings.accent; S.settings.gender = v; break;
     case 'onb-mode': UI.gentle = v === 'gentle'; break;
@@ -577,7 +630,7 @@ document.addEventListener('click', e => {
     case 'qada-days': { const n = parseInt($('#qdays').value, 10); if (!(n > 0)) return toast('اكتب عدد الأيام أولًا'); PRAYER_IDS.forEach(p => S.qada[p] += n); toast(`أُضيفت ${num(n * 5)} صلاة`); break; }
     case 'qfast': S.qada.fast = Math.max(0, S.qada.fast + +v); break;
     case 'gender': S.settings.gender = v; break;
-    case 'section': S.settings.sections[b.dataset.k] = !S.settings.sections[b.dataset.k]; break;
+    case 'section': S.settings.sections[b.dataset.k] = !S.settings.sections[b.dataset.k]; if(b.dataset.k==='fasting'){scheduleReminders();refreshPush();} break;
     case 'remind': {
       if (!('Notification' in window)) return toast('هذا المتصفح لا يدعم الإشعارات');
       if (!S.settings.remind) {
@@ -589,7 +642,7 @@ document.addEventListener('click', e => {
     case 'export': return exportData();
     case 'import': $('#importFile').click(); return;
     case 'wipe': return openSheet(`<h3 style="color:var(--bad);margin-bottom:8px">حذف كل البيانات</h3><p style="margin:0">سيتم حذف كل سجلاتك نهائيًا من هذا الجهاز. ننصح بحفظ نسخة احتياطية أولًا.</p><button class="btn danger block" data-act="wipe-yes" style="margin-top:14px">نعم، احذف كل شيء</button>`);
-    case 'wipe-yes': if(pushActive()){disableDevicePush();} try { localStorage.removeItem(STORE); } catch (e3) {} S = defaultState(); UI.onb = 0; UI.view = 'today'; UI.date = todayKey(); closeSheet(); break;
+    case 'wipe-yes': if(nativeApp && window.ThabatAndroid.enabled())window.ThabatAndroid.toggle(); if(pushActive()){disableDevicePush();} try { localStorage.removeItem(STORE); } catch (e3) {} S = defaultState(); UI.onb = 0; UI.view = 'today'; UI.date = todayKey(); closeSheet(); break;
     default: return;
   }
   save(); render();
@@ -598,15 +651,26 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'importFile' && el.files[0]) return importData(el.files[0]);
   const act = el.dataset.act;
+  if(el.id==='language'){S.settings.language=el.value;save();render();scheduleReminders();refreshPush();return;}
+  if(el.id==='garden-phrase'){S.gardenPhrase=el.value;save();render();return;}
+  if(el.id==='all-prayers'||el.dataset.prayerChoice){
+    const ids=el.id==='all-prayers'?PRAYERS.map(p=>p.id):Array.from(document.querySelectorAll('[data-prayer-choice]:checked'),x=>x.dataset.prayerChoice);
+    if(!ids.length){el.checked=true;return toast('اختر صلاة واحدة على الأقل أو أوقف التنبيهات');}
+    S.settings.alertIds=ids;save();render();scheduleReminders();refreshPush();return;
+  }
+  if(el.id==='prayer-lead'){
+    if(!el.validity.valid || el.value===''){el.value=leadMinutes();return toast('أدخل عددًا صحيحًا بين ٠ و٦٠');}
+    S.settings.prayerLead=Number(el.value);save();scheduleReminders();refreshPush();return;
+  }
   if (act === 'fast-plan') {
-    S.settings.fastingPlan = {...{three:true,monthu:true},...S.settings.fastingPlan,[el.value]:el.checked};
+    S.settings.fastingPlan = {...fastPlan(),[el.value]:el.checked};
   } else if (act === 'city') {
-    const c = CITIES.find(x => x[0] === el.value); if (!c) return;
+    locationSerial++; const c = CITIES.find(x => x[0] === el.value); if (!c) return;
     Object.assign(S.settings, { city: c[0], lat: c[1], lng: c[2] });
   } else if (act === 'set') {
     S.settings[el.dataset.k] = el.dataset.num ? Number(el.value) : el.value;
   } else return;
-  save(); render(); scheduleReminders(); if(['city','set'].includes(act)) refreshPush();
+  save(); render(); scheduleReminders(); if(['city','set','fast-plan'].includes(act)) refreshPush();
 });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
@@ -614,17 +678,23 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet()
 /* ————— التنبيهات أثناء فتح التطبيق ————— */
 let remindTimers = [];
 function scheduleReminders() {
+  if(nativeApp){syncNative();return;}
   remindTimers.forEach(clearTimeout); remindTimers = [];
   if (pushActive() || !S.settings.remind || !('Notification' in window) || Notification.permission !== 'granted') return;
   const t = timesFor(todayKey()); if (!t) return;
   const now = new Date(), h = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
-  for (const p of PRAYERS) {
+  const fast=fastingReminder(now,t);
+  if(fast&&fast.at>+now)remindTimers.push(setTimeout(()=>notify(fast.title,'ثبات'),fast.at-now));
+  for (const p of alertPrayers()) {
     const ms = (t[p.id] - h) * 3600000;
+    const lead=leadMinutes(), early=ms-lead*60000;
+    if(lead && early>0)remindTimers.push(setTimeout(()=>notify('اقترب موعد صلاة '+prayerName(p,todayKey()),'بقي '+num(lead)+' دقيقة'),early));
     if (ms > 0 && ms < 86400000) remindTimers.push(setTimeout(() => notify(`حان وقت صلاة ${prayerName(p, todayKey())}`, p.virtue), ms));
   }
 }
 function notify(title, body) {
-  const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'ar', dir: 'rtl' };
+  if(S.settings.language==="en"){title=englishText(title);body=englishText(body||"");}
+  const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang:document.documentElement.lang,dir:document.documentElement.dir };
   if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts));
   else try { new Notification(title, opts); } catch (e) {}
 }
@@ -640,7 +710,9 @@ setInterval(() => {
   }
 }, 30000);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!nativeApp && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 render(); scheduleReminders();
 
 refreshPush();
+
+if(applePhone){ const syncRenewal=()=>updateFeed(calendarState()).catch(()=>{}); syncRenewal();window.addEventListener('online',syncRenewal); }

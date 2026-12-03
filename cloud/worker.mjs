@@ -14,14 +14,15 @@ function nineAM(d,zone){
 }
 const stamp=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
 export function feed(state,origin,now=new Date()){
-  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Thabat//Monthly export reminder//AR','CALSCALE:GREGORIAN','X-WR-CALNAME:تذكير تصدير ثبات','REFRESH-INTERVAL;VALUE=DURATION:PT1H','X-PUBLISHED-TTL:PT1H'];
+  const en=state.language==='en';
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Thabat//Monthly export reminder//AR','CALSCALE:GREGORIAN',en?'X-WR-CALNAME:Thabat calendar reminder':'X-WR-CALNAME:تذكير تصدير ثبات','REFRESH-INTERVAL;VALUE=DURATION:PT1H','X-PUBLISHED-TTL:PT1H'];
   const p=localParts(now,state.zone), start=Date.UTC(+p.year,+p.month-1,+p.day);
   for(let i=0;i<62;i++){
     const day=new Date(start+i*86400000), date=day.toISOString().slice(0,10);
     const month=new Date(Date.UTC(day.getUTCFullYear(),day.getUTCMonth()+(day.getUTCDate()>=27?1:0),1)).toISOString().slice(0,7);
     if(date<state.first || state.covered>=month)continue;
     const at=nineAM(day,state.zone);
-    lines.push('BEGIN:VEVENT','UID:'+date+'-export@thabat.local','DTSTAMP:'+stamp(new Date(state.updated)),'DTSTART:'+stamp(at),'DTEND:'+stamp(new Date(+at+60000)),'SUMMARY:ثبات · تصدير مواقيت الصلاة','URL:'+origin+'/','TRANSP:TRANSPARENT','BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:افتح ثبات واضغط تصدير التقويم','END:VALARM','END:VEVENT');
+    lines.push('BEGIN:VEVENT','UID:'+date+'-export@thabat.local','DTSTAMP:'+stamp(new Date(state.updated)),'DTSTART:'+stamp(at),'DTEND:'+stamp(new Date(+at+60000)),en?'SUMMARY:Thabat · Export prayer times':'SUMMARY:ثبات · تصدير مواقيت الصلاة','URL:'+origin+'/','TRANSP:TRANSPARENT','BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY',en?'DESCRIPTION:Open Thabat and export your prayer calendar':'DESCRIPTION:افتح ثبات واضغط تصدير التقويم','END:VALARM','END:VEVENT');
   }
   return lines.concat('END:VCALENDAR','').join('\r\n');
 }
@@ -30,10 +31,10 @@ export class Renewal {
   async fetch(req){
     const url=new URL(req.url);
     if(req.method==='POST'){
-      const {first,covered,zone}=await req.json();
+      const {first,covered,zone,language}=await req.json();
       const old=await this.storage.get('state');
-      const state={first:old?.first||first,covered:old?.covered>covered?old.covered:covered,zone};
-      if(!old||old.covered!==state.covered||old.zone!==zone)await this.storage.put('state',{...state,updated:Date.now()});
+      const state={first:old?.first||first,covered:old?.covered>covered?old.covered:covered,zone,language};
+      if(!old||old.covered!==state.covered||old.zone!==zone||old.language!==language)await this.storage.put('state',{...state,updated:Date.now()});
       return new Response(null,{status:204});
     }
     const state=await this.storage.get('state');
@@ -51,7 +52,7 @@ export default {async fetch(req,env){
       if(!/^[a-f0-9-]{72}$/.test(data.secret)||!/^\d{4}-\d\d-27$/.test(data.first)||!/^$|^\d{4}-(0[1-9]|1[0-2])$/.test(data.covered)||typeof data.zone!=='string')throw Error();
       localParts(Date.now(),data.zone);
       const id=await readId(data.secret);
-      const result=await stub(id).fetch(new Request(req.url,{method:'POST',body:JSON.stringify({first:data.first,covered:data.covered,zone:data.zone})}));
+      const result=await stub(id).fetch(new Request(req.url,{method:'POST',body:JSON.stringify({first:data.first,covered:data.covered,zone:data.zone,language:data.language==="en"?"en":"ar"})}));
       if(!result.ok)return result;
       return Response.json({id},{headers});
     }catch{return new Response(null,{status:400});}
