@@ -796,14 +796,14 @@ function readingHTML(category,item){
   const key=item.id.replace(/^(ap|e|m)_/,'');
   const reading=englishReadings[category.id+'.'+item.id]||englishReadings[key];
   if(!reading)return '';
-  return '<div class="reading-en" lang="en" dir="ltr"><i>'+esc(reading[0])+'</i>'+esc(reading[1])+'<small class="src">'+esc(reading[2])+'</small></div>';
+  return '<div class="reading-en" lang="en" dir="ltr"><i>'+esc(reading[0])+'</i>'+esc(reading[1])+'</div>';
 }
 function gardenReading(key){
   if(S.settings.language!=='en')return '';
   const meanings={subhan:'How perfect Allah is.',hamd:'All praise is for Allah.',azim:'How perfect Allah is, the Supreme.',bihamd:englishReadings.subhan100[1],tahlil:'None has the right to be worshipped except Allah.',takbir:'Allah is the greatest.',istighfar:englishReadings.dailyIstighfar[1],hawqala:englishReadings.hawqala[1],salawat:englishReadings.salatNabi[1],fullTahlil:englishReadings.tahlil100[1]};
   return '<small lang="en" dir="ltr" style="display:block;font-size:.56em">'+esc(interfaceEnglish[gardenPhrases[key]])+'<br>'+esc(meanings[key])+'</small>';
 }
-const englishStrings={...interfaceEnglish,...englishVirtues,...englishReferences};
+const englishStrings={...{"البحث عن مدينة أو إدخال الإحداثيات": "Search for a city or enter coordinates", "الأذكار والدعاء": "Adhkar & Dua", "المراجعة الشرعية": "Scholarly review", "الأذان الكامل": "Full Adhan", "التكبير فقط": "Takbir only", "من قال «سُبْحَانَ اللَّهِ» مئة مرة قبل طلوع الشمس وقبل غروبها كان أفضل من مئة بدنة.": "Saying this one hundred times before sunrise and before sunset is better than one hundred sacrificial camels. (Summary)", "صحيح الترغيب (658)، حسّنه الألباني": "Ṣaḥīḥ al-Targhīb 658 · Graded ḥasan by al-Albānī", "من قال «الْحَمْدُ لِلَّهِ» مئة مرة قبل طلوع الشمس وقبل غروبها كان أفضل من مئة فرس يُحمل عليها في سبيل الله.": "Saying this one hundred times before sunrise and before sunset is better than one hundred horses provided for riders in the cause of Allah. (Summary)", "من قال «اللَّهُ أَكْبَرُ» مئة مرة قبل طلوع الشمس وقبل غروبها كان أفضل من عتق مئة رقبة.": "Saying this one hundred times before sunrise and before sunset is better than freeing one hundred people from slavery. (Summary)"},...interfaceEnglish,...englishVirtues,...englishReferences};
 const dictionaryPattern = new RegExp(Object.keys(englishStrings).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'gu');
 function englishText(value){
   if(!/[\u0600-\u06ff]/.test(value))return value;

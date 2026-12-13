@@ -68,7 +68,8 @@ function hijri(date) {
     const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(d);
     const g = t => parseInt((parts.find(p => p.type === t) || {}).value, 10);
     const text = new Intl.DateTimeFormat(locale() === 'en-GB' ? 'en-GB-u-ca-islamic-umalqura' : 'ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
-    return { d: g('day'), m: g('month'), y: g('year'), text };
+    const names=['Muharram','Safar','Rabi al-Awwal','Rabi al-Thani','Jumada al-Ula','Jumada al-Akhirah','Rajab','Shaaban','Ramadan','Shawwal','Dhul-Qadah','Dhul-Hijjah'];
+    return { d:g('day'),m:g('month'),y:g('year'),text:locale()==='en-GB'?g('day')+' '+names[g('month')-1]+' '+g('year')+' AH':text };
   } catch (e) { return { d: 0, m: 0, y: 0, text: '' }; }
 }
 const gregText = date => date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -191,7 +192,7 @@ function streak() {
 /* ————— أدوات الواجهة ————— */
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, 2600); }
 function openSheet(html) { const s = $('#sheet'); s.innerHTML = `<div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${html}<button class="btn block" data-act="close-sheet" style="margin-top:14px">إغلاق</button></div>`; s.hidden = false; }
-function closeSheet() { $('#sheet').hidden = true; }
+function closeSheet() { window.endCompass?.(); $('#sheet').hidden = true; }
 function virtueSheet(title, virtue, src) { openSheet(`<h3 style="margin-bottom:10px;color:var(--gold-ink)">${esc(title)}</h3><p class="hadith" style="margin:0">${esc(virtue)}</p><p class="src" style="margin-top:8px">المصدر: ${esc(src)}</p>`); }
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 function applyTheme() {
@@ -213,7 +214,7 @@ const ICONS = {
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'
 };
 function renderNav() {
-  const tabs = [['today', 'اليوم'], ['adhkar', 'الأذكار'], ['history', 'السجل']];
+  const tabs = [['today', 'اليوم'], ['adhkar', 'الأذكار والدعاء'], ['history', 'السجل']];
   if (S.settings.sections.qada) tabs.push(['qada', 'القضاء']);
   tabs.push(['settings', 'الإعدادات']);
   const n = $('#nav'); n.hidden = !S.onboarded;
@@ -250,7 +251,7 @@ function renderOnboarding() {
     <div class="grow"></div><button class="btn gold block" data-act="onb-next" ${s.gender ? '' : 'disabled style="opacity:.5"'}>التالي</button>`;
   if (st === 2) body = `${dots}<h2>مواقيت الصلاة</h2><p>تُحسب المواقيت على جهازك، ولا يُرسل موقعك إلى أي مكان.</p>
     <button class="choice" data-act="geo">📍 استخدم موقعي الحالي<small>${s.lat != null && !s.city ? 'تم تحديد الموقع ✓' : 'يتطلب إذن الموقع مرة واحدة'}</small></button>
-    <div class="field"><label>أو اختر مدينتك</label><select data-act="city">${cityOptions()}</select></div><button class="btn block" data-act="other-city">مدينتي غير موجودة · البحث أو إدخال الإحداثيات</button>
+    <button class="btn block" data-act="other-city">البحث عن مدينة أو إدخال الإحداثيات</button>
     <div class="field"><label>طريقة الحساب</label><select data-act="set" data-k="method">${methodOptions()}</select></div>
     <div class="grow"></div><button class="btn gold block" data-act="onb-next">التالي</button><button class="btn block" style="background:transparent;color:#D9CFB4;margin-top:6px" data-act="onb-next">تخطَّ الآن</button>`;
   if (st === 3) body = `${dots}<h2>كيف تحب أن تبدأ؟</h2><p>«${CONSISTENCY.text}» — ابدأ بما تستطيع المداومة عليه، وأضف المزيد متى شئت من الإعدادات.</p>
@@ -484,7 +485,7 @@ function renderSettings() {
   h += `<section class="card"><div class="card-h"><h2>الجنس</h2></div><div class="seg"><button class="${s.gender === 'male' ? 'on' : ''}" data-act="gender" data-v="male">ذكر</button><button class="${s.gender === 'female' ? 'on' : ''}" data-act="gender" data-v="female">أنثى</button></div></section>`;
   h += `<section class="card"><div class="card-h"><h2>مواقيت الصلاة</h2><span class="pill">${s.lat != null ? (esc(s.city) || 'موقعي') : 'غير محدد'}</span></div>
     <button class="btn ghost block" data-act="geo" style="margin-bottom:12px">📍 استخدم موقعي الحالي</button>
-    <div class="field"><label>المدينة</label><select data-act="city">${cityOptions()}</select></div><button class="btn block" data-act="other-city">مدينتي غير موجودة · البحث أو إدخال الإحداثيات</button>
+    <button class="btn block" data-act="other-city">البحث عن مدينة أو إدخال الإحداثيات</button>
     <div class="field"><label>طريقة الحساب</label><select data-act="set" data-k="method">${methodOptions()}</select></div>
     <div class="field"><label>وقت العصر</label><select data-act="set" data-k="asr"><option value="std" ${s.asr === 'std' ? 'selected' : ''}>الجمهور (ظل المثل)</option><option value="hanafi" ${s.asr === 'hanafi' ? 'selected' : ''}>الحنفية (ظل المثلين)</option></select></div>
     ${nativeApp ? nativeControls() : `${sw('remind', s.remind, 'تنبيه عند دخول وقت الصلاة', 'يعمل أثناء فتح التطبيق على الجهاز')}<p class="small">لتنبيهات الإغلاق يُرسل اشتراك الجهاز ومواعيد الصلاة فقط لخادم التنبيهات. على آيفون أضف ثبات إلى الشاشة الرئيسية أولًا.</p>${actionButton('push-toggle', pushActive()?'إيقاف تنبيهات الإغلاق':'تفعيل تنبيهات الإغلاق')}`}</section>`;
@@ -510,10 +511,11 @@ function render() {
   document.documentElement.lang = S.settings.language==='en'?'en':'ar';
   document.documentElement.dir = S.settings.language==='en'?'ltr':'rtl';
   applyTheme();
-  if (!S.onboarded) { $('#nav').hidden = true; return renderOnboarding(); }
+  if (!S.onboarded) { if(window.Mobile)Mobile.sync(JSON.stringify({auto:false})); $('#nav').hidden = true; return renderOnboarding(); }
   renderNav();
   ({ today: renderToday, adhkar: renderAdhkar, history: renderHistory, qada: renderQada, settings: renderSettings })[UI.view]();
   if(UI.view === "today") {enhanceToday();showCalendarNudge();}
+  plusRender();
 }
 
 /* ————— الأحداث ————— */
@@ -652,6 +654,7 @@ document.addEventListener('change', e => {
   if (el.id === 'importFile' && el.files[0]) return importData(el.files[0]);
   const act = el.dataset.act;
   if(el.id==='language'){S.settings.language=el.value;save();render();scheduleReminders();refreshPush();return;}
+  if(el.id==='azan-kind'){S.settings.shortAzan=el.value==='2';save();syncNative();return;}
   if(el.id==='garden-phrase'){S.gardenPhrase=el.value;save();render();return;}
   if(el.id==='all-prayers'||el.dataset.prayerChoice){
     const ids=el.id==='all-prayers'?PRAYERS.map(p=>p.id):Array.from(document.querySelectorAll('[data-prayer-choice]:checked'),x=>x.dataset.prayerChoice);

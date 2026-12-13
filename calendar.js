@@ -74,4 +74,4 @@ function nativeControls(){
     (a.enabled()&&!a.allowed()?actionButton('android-notifications','السماح بإشعارات ثبات'):'')+
     (a.enabled()&&!a.precise()?actionButton('android-exact','السماح بالتنبيه في الموعد الدقيق'):'');
 }
-function syncNative(){if(nativeApp && S.settings.lat!=null)window.ThabatAndroid.configure(S.settings.lat,S.settings.lng,S.settings.method,S.settings.asr==='hanafi',leadMinutes(),alertPrayers().reduce((mask,p)=>mask|(1<<PRAYERS.indexOf(p)),0),1,S.settings.sections.fasting?(Number(fastPlan().monday)+2*Number(fastPlan().thursday)+4*Number(fastPlan().three)):0,Number(S.settings.hijriOffset)||0,S.settings.language==="en");}
+function syncNative(){if(nativeApp && S.settings.lat!=null)window.ThabatAndroid.configure(S.settings.lat,S.settings.lng,S.settings.method,S.settings.asr==='hanafi',leadMinutes(),alertPrayers().reduce((mask,p)=>mask|(1<<PRAYERS.indexOf(p)),0),S.settings.shortAzan?2:1,S.settings.sections.fasting?(Number(fastPlan().monday)+2*Number(fastPlan().thursday)+4*Number(fastPlan().three)):0,Number(S.settings.hijriOffset)||0,S.settings.language==="en");}

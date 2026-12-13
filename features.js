@@ -19,7 +19,7 @@ function enhanceToday() {
     if (!id) continue;
     if (id === 'quran') card.insertAdjacentHTML('beforeend', actionButton('bookmark', S.settings.bookmark ? 'آخر موضع قراءة · ' + esc(S.settings.bookmark) : 'حفظ آخر موضع قراءة'));
     const panel = document.createElement('details');
-    panel.className = 'card fold'; panel.open = opened.has(id);
+    panel.dataset.section=id;panel.className = 'card fold'; panel.open = opened.has(id);
     const summary = document.createElement('summary');
     const count = card.querySelector('.pill')?.textContent;
     summary.textContent = title + (id==='sunnah' && count ? ' · '+count : id==='quran' ? ' · '+num(d?.q||0)+' / '+num(S.settings.quranTarget) : '');
@@ -61,7 +61,7 @@ function featureAction(act,v) {
     case 'garden-tap': gardenCounts()[gardenKey()]=gardenCount()+1; break;
     case 'garden-reset': openSheet('<h3>تصفير عدّ «'+gardenPhrases[gardenKey()]+'»؟</h3>'+actionButton('garden-confirm','تصفير هذا الذكر'));return true;
     case 'garden-confirm': gardenCounts()[gardenKey()]=0; closeSheet();break;
-    case 'adhan-preview': if(nativeApp)window.ThabatAndroid.previewAdhan(1);return true;
+    case 'adhan-preview': if(nativeApp)window.ThabatAndroid.previewAdhan(S.settings.shortAzan?2:1);return true;
     case 'accent': S.settings.accent=v; break;
     case 'quick': {
       const t=timesFor(UI.date), now=new Date(), p=PRAYERS.filter(x=>t[x.id]<=now.getHours()+now.getMinutes()/60).pop();
@@ -111,6 +111,6 @@ function alertPrayers(){return PRAYERS.filter(p=>!Array.isArray(S.settings.alert
 function prayerControls(){
   const ids=alertPrayers().map(p=>p.id);
   return '<fieldset><legend>الصلوات التي تريد تنبيهها</legend><label><input id="all-prayers" type="checkbox" '+(ids.length===5?'checked disabled':'')+'> جميع الصلوات</label><div class="prayer-picks">'+PRAYERS.map(p=>'<label><input type="checkbox" data-prayer-choice="'+p.id+'" '+(ids.includes(p.id)?'checked':'')+'> '+p.name+'</label>').join('')+'</div></fieldset>'+
-    (nativeApp?actionButton('adhan-preview','استماع / إيقاف'):'');
+    (nativeApp?'<select aria-label="Adhan" id=azan-kind><option value=1>الأذان الكامل</option><option value=2 '+(S.settings.shortAzan?'selected':'')+'>التكبير فقط</option></select>'+actionButton('adhan-preview','استماع / إيقاف'):'');
 }
 function leadControl(){return '<section class="card"><h2>الاستعداد للصلاة</h2>'+prayerControls()+'<label class="field">قبل الصلاة بكم دقيقة؟<input type="number" inputmode="numeric" min="0" max="60" step="1" id="prayer-lead" value="'+leadMinutes()+'"></label><p>اختر من ١ إلى ٦٠ دقيقة، أو صفر لإيقاف التنبيه المبكر.</p><p>'+(nativeApp?'تنبيه صوتي للاستعداد، والأذان عند دخول وقت الصلاة.':'أعد تصدير المواقيت بعد التعديل لتحديث تنبيهات التقويم.')+'</p></section>';}

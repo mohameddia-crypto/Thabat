@@ -1,6 +1,6 @@
 /* ثبات — يعمل دون اتصال */
-const VERSION = 'thabat-v12';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js','names.js','icons/land0.webp','icons/land1.webp','icons/land2.webp', 'features.js','language.js','readings-en.js', 'push.js', 'calendar.js','city-list.js','locations.js', 'data.js', 'praytimes.js', 'manifest.webmanifest', 'manifest-blue.webmanifest','manifest-rose.webmanifest',
+const VERSION = 'thabat-v24';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js','plus.js','duas.js','names.js','icons/land0.webp','icons/land1.webp','icons/land2.webp', 'features.js','language.js','readings-en.js', 'push.js', 'calendar.js','city-list.js','locations.js', 'data.js', 'praytimes.js', 'manifest.webmanifest', 'manifest-blue.webmanifest','manifest-rose.webmanifest',
   'icons/thabat-mark.png','icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -8,7 +8,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (url.pathname.includes('/api/')) return;
+  if (url.pathname.includes('/api/') || /^\/(apps|downloads|azkar\.json|thabat\.json)/.test(url.pathname)) return;
   if (e.request.method !== 'GET') return;
   if (url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
     e.respondWith(caches.open('thabat-fonts').then(async c => {

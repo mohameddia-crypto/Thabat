@@ -467,3 +467,7 @@ const englishReferences = {
   "صحيح البخاري (597)، صحيح مسلم (684)": "Sahih al-Bukhari 597",
   "صحيح مسلم (881)": "Sahih Muslim 881"
 };
+
+englishReadings.extra0=["Sub\u1e25\u0101n All\u0101h", "Glory be to Allah", "\u1e62a\u1e25\u012b\u1e25 al-Targh\u012bb 658"];
+englishReadings.extra1=["Al-\u1e25amdu lill\u0101h", "All praise is due to Allah", "\u1e62a\u1e25\u012b\u1e25 al-Targh\u012bb 658"];
+englishReadings.extra2=["All\u0101hu akbar", "Allah is the Greatest", "\u1e62a\u1e25\u012b\u1e25 al-Targh\u012bb 658"];
