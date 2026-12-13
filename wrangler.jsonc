@@ -1,6 +1,39 @@
 {
- "name":"thabat","main":"cloud/worker.mjs","compatibility_date":"2026-01-01",
- "assets":{"directory":"./public","binding":"ASSETS","run_worker_first":["/api/*"]},
- "durable_objects":{"bindings":[{"name":"RENEWALS","class_name":"Renewal"}]},
- "migrations":[{"tag":"v1","new_sqlite_classes":["Renewal"]}]
+  "name": "thabat",
+  "main": "cloud/worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/downloads/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RENEWALS",
+        "class_name": "Renewal"
+      },
+      {
+        "name": "METRICS",
+        "class_name": "Metrics"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Renewal"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Metrics"
+      ]
+    }
+  ]
 }

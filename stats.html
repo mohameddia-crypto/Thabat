@@ -1,0 +1,21 @@
+<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Thabat · إحصاءات</title>
+<style>body{font:17px/1.6 system-ui;background:#f7f5ec;color:#133c34;margin:5vh auto;padding:0 4%;max-width:880px}header,form,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}button,input,select{font:inherit;border:1px solid #b9c9c3;padding:9px 16px;border-radius:12px;color:inherit;background:white;max-width:100%;box-sizing:border-box}button{background:#16574e;color:white;cursor:pointer}article{overflow:auto;background:white;border-radius:16px;margin-top:22px}table{width:100%;text-align:start;border-collapse:collapse}td,th{padding:14px;text-align:start;border-bottom:1px solid #eee}th{background:#123c35;color:#ffe0a0}small{display:block;margin:18px 0}h1{font-size:clamp(24px,4vw,38px)}</style>
+<header><b>ثبات　/　Thabat</b><button id="lang"></button></header><h1 id="heading"></h1>
+<form id="login"><input id="pw" type="password" required autocomplete="current-password"><button id="enter"></button></form><p id="msg" role="status"></p>
+<section hidden id="panel"><nav><select id="range"></select><button id="refresh"></button><button id="exit"></button></nav><article><table><thead id="titles"></thead><tbody id="rows"></tbody></table></article><small id="note"></small></section>
+<script>
+let ar=navigator.language.startsWith('ar'),data,token='';
+const el=id=>document.getElementById(id),t=(a,b)=>ar?a:b;
+function draw(){
+document.documentElement.dir=ar?'rtl':'ltr';document.documentElement.lang=ar?'ar':'en';
+el('lang').textContent=t('English','العربية');el('heading').textContent=t('إحصاءات التطبيقات','App statistics');el('pw').placeholder=t('كلمة المرور','Dashboard password');el('enter').textContent=t('دخول','Sign in');el('refresh').textContent=t('تحديث','Refresh');el('exit').textContent=t('خروج','Sign out');
+const r=el('range'),k=r.value||'all';r.replaceChildren();for(const [key,label] of Object.entries({all:t('الإجمالي','All time'),version:t('إصدار أندرويد','Android version'),daily:t('يومي','Daily'),weekly:t('أسبوعي','Weekly'),monthly:t('شهري','Monthly')}))r.add(new Option(label,key));r.value=k;
+el('panel').hidden=!data;el('login').hidden=!!data;el('rows').replaceChildren();if(!data)return;
+const cell=(tr,v,tag='td')=>{const c=document.createElement(tag);c.textContent=v;tr.append(c)};
+el('titles').replaceChildren();const tr=el('titles').insertRow();for(const x of [t('التطبيق','App'),r.selectedOptions[0].text,t('طلبات التنزيل','APK requests'),t('متصفحات تقديريًا','Est. browsers'),t('فتح الويب','Web clicks')])cell(tr,x,'th');
+for(const x of data[k]){const tr=el('rows').insertRow();for(const v of [ar?(x.app==='Thabat'?'ثبات':'أذكار'):x.app,x.period,x.downloads,x.browsers,k==='version'?'—':x.opens])cell(tr,v)}
+el('note').textContent=t('بتوقيت القاهرة. يبدأ الأسبوع يوم الاثنين. تظهر فترات النشاط فقط. عدد المتصفحات تقديري حسب ملفات تعريف الارتباط. طلب التنزيل لا يؤكد التثبيت. فتح الويب يشمل نقرات زر الآيفون والويب فقط.','Cairo time · Weeks start Monday. Only active periods appear. Cookies estimate distinct downloading browsers. Requests do not confirm installations. Web clicks count the iPhone/web buttons only.')+' · '+data.today;
+}
+async function read(e){e.preventDefault();token=el('pw').value||token;el('pw').value='';el('msg').textContent='…';try{const r=await fetch('/api/report',{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error(r.status);data=await r.json();el('msg').textContent=data.all.length?'':t('لا توجد طلبات حتى الآن','No requests yet')}catch(err){token='';data=null;el('msg').textContent=err.message==='401'?t('كلمة المرور غير صحيحة','Incorrect password'):t('تعذر تحميل الإحصاءات. تحقق من إعدادات الخادم.','Statistics unavailable. Check server setup.')}draw()}
+el('login').onsubmit=el('refresh').onclick=read;el('lang').onclick=()=>{ar=!ar;draw()};el('range').onchange=draw;el('exit').onclick=()=>location.reload();draw();
+</script></html>

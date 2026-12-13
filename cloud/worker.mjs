@@ -42,7 +42,11 @@ export class Renewal {
     return new Response(feed(state,url.origin),{headers:{...headers,'Content-Type':'text/calendar; charset=utf-8'}});
   }
 }
-export default {async fetch(req,env){
+import {track} from './metrics.mjs';
+export {Metrics} from './metrics.mjs';
+export default {async fetch(req,env,ctx){
+  const result=await track(req,env,ctx);
+  if(result)return result;
   const url=new URL(req.url);
   const stub=id=>env.RENEWALS.get(env.RENEWALS.idFromName(id));
   if(url.pathname==='/api/calendar' && req.method==='POST'){
